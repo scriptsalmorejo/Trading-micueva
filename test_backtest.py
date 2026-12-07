@@ -167,6 +167,9 @@ class NoLookAhead(unittest.TestCase):
                               regime_vol_window_bars=96 * 7)
         self._assert_prefix_invariant(synthetic_bars(days=120, seed=3), scfg, 25)
 
+    def test_prefix_invariance_fade_mode(self):
+        self._assert_prefix_invariant(synthetic_bars(days=60, seed=3), StrategyConfig(mode="fade"), 10)
+
     def test_prefix_invariance_with_breakout_filters(self):
         scfg = StrategyConfig(breakout_buffer_atr=0.3, breakout_min_rel_volume=1.2)
         self._assert_prefix_invariant(synthetic_bars(days=180, seed=3), scfg, 15)
@@ -184,6 +187,24 @@ class Sanity(unittest.TestCase):
                 n += 1
         self.assertGreater(n, 100)
         self.assertLess(abs(total_r / n), 0.2, f"esperanza {total_r / n:.3f} R en paseo aleatorio")
+
+    def test_fade_random_walk_has_no_edge_before_costs(self):
+        total_r, n = 0.0, 0
+        for seed in range(12):
+            bars = synthetic_bars(days=60, seed=100 + seed, drift_scale=0.0, with_taker=False)
+            cfg = BacktestConfig(taker_fee=0, maker_fee=0, slippage=0, default_hourly_funding=0)
+            for t in Backtester(bars, StrategyConfig(mode="fade"), cfg).run()["trades"]:
+                total_r += t.r_multiple
+                n += 1
+        self.assertGreater(n, 100)
+        self.assertLess(abs(total_r / n), 0.2, f"esperanza {total_r / n:.3f} R en paseo aleatorio")
+
+    def test_fade_plans_oppose_failed_breakout(self):
+        bars = synthetic_bars(days=30, seed=4)
+        for t in Backtester(bars, StrategyConfig(mode="fade"), BacktestConfig()).run()["trades"]:
+            self.assertEqual(t.setup, "failed_breakout_fade")
+            d = 1 if t.direction == "largo" else -1
+            self.assertGreater(d * (t.entry_price - t.stop), 0)
 
     def test_accounting_matches_equity(self):
         bars = synthetic_bars(days=30, seed=5)

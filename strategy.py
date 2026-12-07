@@ -106,7 +106,13 @@ class Strategy:
         self.day: int | None = None
         self.day_agg: dict | None = None
         self.stats: Counter = Counter()
+        if cfg.mode not in ("breakout", "fade"):
+            raise ValueError(f"modo desconocido: {cfg.mode}")
+        # En modo fade la ruptura alcista fallida da cortos: se vigilan las dos direcciones
+        # de ruptura y se filtra por la dirección de la operación.
         self.dirs = [d for d, ok in ((1, cfg.allow_long), (-1, cfg.allow_short)) if ok]
+        if cfg.mode == "fade":
+            self.dirs = [-d for d in self.dirs]
         if cfg.use_vwap_level:
             self.levels["vwap"] = Level("vwap", "vwap", None, 0)
 
@@ -202,6 +208,7 @@ class Strategy:
         return "active"
 
     def _plan(self, s: Setup, i: int) -> Plan | None:
+        """Plan de continuación tras ruptura -> retesteo -> confirmación."""
         cfg, bars, d, r = self.cfg, self.bars, s.direction, s.retest
         atr = self.atr[i]
         buf_r = self.buffer(r)
@@ -209,6 +216,27 @@ class Strategy:
         worst = trigger + d * max(bars[i].c * 1e-5, atr * cfg.entry_chase_atr)
         pullback = bars[r:i]
         stop = (min(b.l for b in pullback) - buf_r) if d == 1 else (max(b.h for b in pullback) + buf_r)
+        setup = "vwap_reclaim" if s.level.price is None else "breakout_retest"
+        return self._finish_plan(s, i, d, setup, r, trigger, worst, stop)
+
+    def _fade_plan(self, s: Setup, i: int) -> Plan | None:
+        """Plan contrario cuando la ruptura falla: la vela i cierra al otro lado del nivel.
+        Entrada desde el cierre de i hasta 0,25·ATR más allá; stop tras el extremo de la
+        ruptura fallida (velas breakout..i) más el margen."""
+        cfg, bars = self.cfg, self.bars
+        d = -s.direction
+        atr, buf = self.atr[i], self.buffer(i)
+        trigger = bars[i].c
+        worst = trigger + d * max(bars[i].c * 1e-5, atr * cfg.entry_chase_atr)
+        excursion = bars[s.breakout:i + 1]
+        stop = (min(b.l for b in excursion) - buf) if d == 1 else (max(b.h for b in excursion) + buf)
+        r = s.retest if s.retest is not None else s.breakout
+        return self._finish_plan(s, i, d, "failed_breakout_fade", r, trigger, worst, stop)
+
+    def _finish_plan(self, s: Setup, i: int, d: int, setup: str, r: int, trigger: float,
+                     worst: float, stop: float) -> Plan | None:
+        cfg, bars = self.cfg, self.bars
+        atr = self.atr[i]
         risk = d * (worst - stop)
         if risk <= 0:
             self.stats["skip_invalid_risk"] += 1
@@ -260,8 +288,7 @@ class Strategy:
             return None
 
         self.stats["plans"] += 1
-        return Plan(d, "vwap_reclaim" if s.level.price is None else "breakout_retest",
-                    s.level.id, s.level.kind, self.level_price(s.level, i), s.breakout, r, i,
+        return Plan(d, setup, s.level.id, s.level.kind, self.level_price(s.level, i), s.breakout, r, i,
                     trigger, worst, stop, target, source, rr, risk, bias)
 
     # ------------------------------------------------------------ API
@@ -283,10 +310,14 @@ class Strategy:
             del self.active[key]
             self.cooldown[key] = i
             self.stats[result] += 1
-            if result == "confirmed":
+            plan = None
+            if self.cfg.mode == "fade":
+                if result == "failed_breakout":
+                    plan = self._fade_plan(s, i)
+            elif result == "confirmed":
                 plan = self._plan(s, i)
-                if plan is not None:
-                    plans.append(plan)
+            if plan is not None:
+                plans.append(plan)
 
         buf_now, buf_prev = self.buffer(i), self.buffer(i - 1)
         brk_now = buf_now

@@ -429,6 +429,8 @@ def main() -> None:
                     help="volumen mínimo de la vela de ruptura frente a su franja (experimento 002)")
     ap.add_argument("--excluir-niveles", default="",
                     help="tipos de nivel sin setups, separados por comas (p. ej. pivot_low)")
+    ap.add_argument("--modo", choices=["ruptura", "fallo"], default="ruptura",
+                    help="ruptura = original; fallo = en contra de la ruptura fallida (experimento 003)")
     ap.add_argument("--solo-in-sample", action="store_true",
                     help="corta los datos en --split y no calcula el out-of-sample")
     ap.add_argument("--split", type=float, default=0.7, help="fracción in-sample (0 = sin división)")
@@ -441,7 +443,8 @@ def main() -> None:
     if args.fuente == "csv" and not args.csv:
         ap.error("--fuente csv necesita --csv RUTA")
 
-    scfg = StrategyConfig(allow_long=not args.solo_cortos, allow_short=not args.solo_largos,
+    scfg = StrategyConfig(mode="fade" if args.modo == "fallo" else "breakout",
+                          allow_long=not args.solo_cortos, allow_short=not args.solo_largos,
                           use_bias_filter=not args.sin_filtro_sesgo,
                           use_regime_trend=args.filtro_tendencia_4h,
                           use_regime_vol=args.filtro_volatilidad,

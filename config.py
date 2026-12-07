@@ -21,6 +21,10 @@ class StrategyConfig:
     volume_baseline_days: int = 20  # media de volumen de la misma franja horaria
     vwap_min_bars_in_day: int = 4   # no operar el VWAP diario en su primera hora
 
+    # Modo: "breakout" = ruptura -> retesteo -> confirmación (original);
+    #       "fade" = operar en contra cuando la ruptura falla (experimento 003)
+    mode: str = "breakout"
+
     # Secuencia ruptura -> retesteo -> confirmación
     level_buffer_atr: float = 0.10  # margen alrededor del nivel (fracción de ATR)
     breakout_buffer_atr: float | None = None  # margen exigido al cierre de ruptura (None = level_buffer_atr)
