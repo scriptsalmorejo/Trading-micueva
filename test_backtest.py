@@ -513,6 +513,63 @@ class Pullback(unittest.TestCase):
         self.assertLess(abs(total / n), 0.15, f"esperanza {total / n:.3f} R en paseo aleatorio")
 
 
+class CarteraConjunta(unittest.TestCase):
+    """Experimento 011: varios activos en una sola cuenta."""
+
+    def _data(self, seeds):
+        out = {}
+        for k, seed in enumerate(seeds):
+            bars = synthetic_bars(days=1200, seed=seed, interval_minutes=1440,
+                                  start_price=1000.0 * (k + 1))
+            out[f"A{k}"] = (bars, {})
+        return out
+
+    def test_single_asset_equals_trend(self):
+        from cartera_conjunta import PortfolioBacktester
+        from trend import TrendBacktester, TrendConfig
+        bars, _ = self._data([11])["A0"]
+        for risk in (1.0, 2.0):
+            cfg = BacktestConfig(risk_per_trade_pct=risk)
+            a = TrendBacktester(bars, TrendConfig(), cfg).run()
+            b = PortfolioBacktester({"A0": (bars, {})}, TrendConfig(), cfg).run()
+            key = lambda t: (t.entry_index, t.exit_index, t.direction, t.entry_price, t.exit_price,
+                             t.qty, round(t.net_pnl, 9), t.exit_reason)
+            self.assertGreater(len(a["trades"]), 15)
+            self.assertEqual([key(t) for t in a["trades"]], [key(t) for t in b["trades"]])
+            self.assertAlmostEqual(a["final_equity"], b["final_equity"], places=9)
+            self.assertEqual(a["equity"], b["equity"])
+            self.assertEqual(a["funding_hours"], b["funding_hours"])
+
+    def test_two_assets_accounting_and_leverage_cap(self):
+        from cartera_conjunta import PortfolioBacktester
+        from trend import TrendConfig
+        data = self._data([11, 12])
+        cfg = BacktestConfig(risk_per_trade_pct=2.0, max_leverage=1.5)
+        res = PortfolioBacktester(data, TrendConfig(), cfg).run()
+        self.assertGreater(len(res["trades"]), 20)
+        self.assertEqual({t.level_kind for t in res["trades"]}, {"A0", "A1"})
+        net = sum(t.net_pnl for t in res["trades"])
+        self.assertAlmostEqual(res["final_equity"], 100 + net, places=4)
+        self.assertGreater(res["strategy_stats"].get("days_multi_open", 0), 0)
+        # Con 1,5x de tope y 2 % de riesgo, alguna entrada tiene que recortarse por el total.
+        self.assertGreater(res["strategy_stats"].get("capped_by_total_leverage", 0), 0)
+
+    def test_prefix_invariance(self):
+        from cartera_conjunta import PortfolioBacktester
+        from trend import TrendConfig
+        data = self._data([11, 12])
+        full = PortfolioBacktester(data, TrendConfig(), BacktestConfig()).run()["trades"]
+        n = len(data["A0"][0])
+        for frac in (0.5, 0.8):
+            cut = int(n * frac)
+            part_data = {c: (b[:cut], f) for c, (b, f) in data.items()}
+            part = PortfolioBacktester(part_data, TrendConfig(), BacktestConfig()).run()["trades"]
+            key = lambda t: (t.level_kind, t.entry_index, t.exit_index, t.entry_price, round(t.net_pnl, 6))
+            a = sorted(key(t) for t in full if t.exit_index < cut - 1)
+            b = sorted(key(t) for t in part if t.exit_reason != "end_of_data")
+            self.assertEqual(a, b, f"look-ahead en cartera al cortar en {frac}")
+
+
 class Cartera(unittest.TestCase):
     def test_stats(self):
         from types import SimpleNamespace as T

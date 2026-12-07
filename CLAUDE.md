@@ -27,7 +27,9 @@ No pasar de fase sin mi confirmación explícita.
 - **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
   los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
-  Validación multiactivo: `python cartera.py`.
+  Validación multiactivo: `python cartera.py`. Cartera BTC+ETH en una sola cuenta (prueba 011,
+  `python cartera_conjunta.py`): 18/18 parámetros vecinos positivos y E +0,47 R con costes
+  estresados; ETH no mejora el riesgo ajustado (correlación 0,64); ~900-1.000 días sin máximos.
 - **Fase 2 (testnet) iniciada el 2026-12-07** con confirmación de Rubén: BTC diario, Turtle S1,
   2 % de riesgo, capital virtual 100 USDC. `bot.py` (solo testnet) y `test_bot.py`.
   Señales con velas de mainnet (solo lectura); órdenes en testnet. En marcha en el VPS de Rubén
@@ -53,6 +55,7 @@ No pasar de fase sin mi confirmación explícita.
 - `trend.py`: seguimiento de tendencia (Turtle System 1: Donchian 20/10, stop 2 ATR) con su
   propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
 - `pullback.py`: retroceso a EMA9 a favor de 4 h (reglas del panel SolPulse, prueba 009).
+- `cartera_conjunta.py`: Turtle S1 con varios activos en una sola cuenta (prueba 011).
 - `bot.py`: bot de testnet (estado, límites duros, conciliación, parada de emergencia, diario).
   `riesgo.py`: perfil de riesgo de una carpeta de resultados. `cartera.py`: validación multiactivo.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
@@ -123,3 +126,5 @@ costes. Con 100 USDC y stops de 15m, los costes se comen unos 0,15-0,25 R por op
 - Filtro de régimen (ATR relativo o tendencia en 4h).
 - Probar ETH y SOL con la misma configuración, sin reajustarla.
 - Walk-forward con varias ventanas en lugar de un solo corte 70/30.
+- Turtle con entrada 40-55 / salida 10 (mejor en 011, pero elegido mirando todo el histórico):
+  solo con datos nuevos o activos no usados.

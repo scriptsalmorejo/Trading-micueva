@@ -342,3 +342,61 @@ reglas sin cambiar ningún número; solo se añade lo que el panel no define (`p
   fuera azar (1 de 9). Además no llega a 100 ops OOS.
 - Decisión: **descartado también en SOL y ETH**. El panel queda archivado en BTC, ETH y SOL
   (15m, 1h y 15m con sesión). Sin más variantes.
+
+## 011 — Robustez del Turtle S1 diario: cartera conjunta BTC + ETH (registrada ANTES de ejecutar) — 2026-12-07
+
+Caracterización, no selección: **la configuración del bot (20/10, stop 2 ATR, 2 %) no cambia
+con lo que salga aquí**. Si algo sale mal, se informa y decide Rubén.
+- Motor de cartera (`cartera_conjunta.py`): BTC y ETH en **una sola cuenta**, mismas reglas y
+  costes que `trend.py`; cada activo puede tener su posición a la vez; tamaño por riesgo sobre
+  el capital realizado de la cuenta; apalancamiento total (suma de nocionales) ≤ 5x; mínimo
+  10 USD. Con un solo activo debe dar exactamente lo mismo que `trend.py` (test).
+- Datos: Binance perpetuo 1d, 2020-01 → hoy; funding Hyperliquid completado con Binance.
+- A) Cartera: BTC solo 2 % (lo que hace el bot) frente a BTC + ETH con 1 % y 2 % por activo;
+  100 USDC y 1.000 USDC (descartes por orden mínima). DD con valoración diaria, mayor periodo
+  sin máximos, resultado por año, correlación de rendimientos diarios entre las dos
+  estrategias, % de días con las dos abiertas y misma dirección, riesgo simultáneo máximo.
+- B) Ventanas móviles de 2 años (inicio cada trimestre): % de ventanas con ganancia y peor DD.
+- C) Vecindad de parámetros (cartera BTC + ETH, 1 % y 1.000 USDC): entrada {10, 20, 40, 55} ×
+  salida {5, 10, 20} (salida < entrada) × stop {2, 3} ATR. Robusto si ≥ 75 % de las
+  combinaciones dan E > 0 tras costes y 20/10/2 no es un pico aislado.
+- D) Costes estresados (20/10/2): comisiones ×2, deslizamiento ×5 (0,1 %), funding ×1,5 y todo
+  junto. Robusto si con todo junto sigue E > 0.
+
+### Resultados 011 (Binance 1d 2020-01-01 → 2026-12-06; E y PF solo con operaciones cerradas)
+
+A) Cuenta única (el resultado % incluye la abierta al final):
+
+| Cuenta | Ops | E | PF | Resultado | DD máx | Mayor periodo sin máximo | Descartes (mín. 10 USD) |
+|---|---|---|---|---|---|---|---|
+| 100 USDC BTC solo 2 % (bot) | 67 | +0,87 R | 1,93 | +169,5 % | −18,1 % | 893 días | 0 |
+| 100 USDC BTC+ETH 1 % | 128 | +0,66 R | 1,76 | +116,2 % | −16,2 % | 996 días | 21 (ETH) |
+| 100 USDC BTC+ETH 2 % | 136 | +0,63 R | 1,52 | +272,2 % | −27,6 % | 996 días | 1 |
+| 1.000 USDC BTC+ETH 1 % | 136 | +0,63 R | 1,75 | +117,5 % | −16,2 % | 996 días | 0 |
+
+- Por año (100 USDC; bot / BTC+ETH 1 % / BTC+ETH 2 %): 2020 +55/+35/+77 · 2021 +32/+36/+58 ·
+  2022 −1/0/−1 · 2023 +9/+2/+2 · 2024 +4/+4/+8 · 2025 −6/−4/−9 · 2026 +25/+16/+34 %.
+- Correlación diaria entre las dos estrategias 0,64 (precios 0,82). Días con las dos abiertas:
+  46-50 %, casi siempre en la misma dirección (43-47 %). Riesgo abierto máx. 2,0 % (1 %) y
+  4,1 % (2 %). El tope de 5x total no actúa nunca.
+- Rendimiento/DD: bot 9,4; BTC+ETH 1 % 7,2; BTC+ETH 2 % 9,9. Añadir ETH **no mejora** el
+  riesgo ajustado: con 2 % sube rendimiento y drawdown en la misma proporción. Con 100 USDC y
+  1 %, ETH pierde 21 entradas por la orden mínima.
+
+B) Ventanas de 2 años (20, inicio trimestral): bot 90 % con ganancia (peor −4,7 %, mediana
++8,1 %); BTC+ETH 1 % 75 % (peor −5,2 %, mediana +4,6 %); BTC+ETH 2 % 75 % (peor −11,3 %,
+mediana +8,3 %). Con 2 años de horizonte, 1 de cada 4-10 inicios acaba perdiendo.
+
+C) Vecindad (18 combinaciones): **18/18 con E > 0**; 20/10/2 es la 6.ª. Patrón: salida 5 y
+entrada 10 flojos (E +0,04 a +0,20); entrada 40-55 con salida 10 mejor (+0,81 a +0,98 con
+stop 2). Es una meseta, no un pico. **No se cambia el bot** (sería elegir mirando todo el
+histórico); queda anotado como hipótesis para una prueba futura con datos nuevos.
+
+D) Costes: comisiones ×2 E +0,62; deslizamiento ×5 +0,61; funding ×1,5 +0,51; todo junto
++0,47 R (PF 1,55). El funding es el único coste que mueve el resultado.
+
+Lectura: la ventaja de Turtle S1 en BTC/ETH es robusta a parámetros y costes. Ojo: 2020-2026
+no es fuera de muestra para BTC/ETH (ya se usó en 005). Lo débil es la experiencia de cuenta:
+900-1.000 días sin nuevos máximos y años planos o negativos (2022, 2025). Diversificar con ETH
+apenas reduce riesgo (correlación alta). Decisión: el bot sigue igual (BTC solo, 2 %); añadir
+ETH no compensa con 100 USDC.
