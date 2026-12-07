@@ -378,5 +378,17 @@ class Trend(unittest.TestCase):
         self.assertLess(abs(total / n), 0.25, f"esperanza {total / n:.3f} R en paseo aleatorio")
 
 
+class Cartera(unittest.TestCase):
+    def test_stats(self):
+        from types import SimpleNamespace as T
+        from cartera import stats
+        mk = lambda r: T(r_multiple=r, net_pnl=r * 10, gross_pnl=r * 10 + 1, risk_usd=10)
+        s = stats([mk(x) for x in (-1, -1, 3, 10)])
+        self.assertEqual((s["n"], s["E"], s["PF"], s["acierto"]), (4, 2.75, 6.5, 50.0))
+        self.assertEqual((s["top5pct_n"], s["sin_top5pct_R"]), (1, 1.0))
+        self.assertEqual(s["E_bruto"], 2.85)
+        self.assertEqual(stats([]), {"n": 0})
+
+
 if __name__ == "__main__":
     unittest.main()
