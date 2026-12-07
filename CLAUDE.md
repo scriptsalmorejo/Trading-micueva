@@ -18,7 +18,7 @@ No pasar de fase sin mi confirmación explícita.
 
 ## Estado (diciembre 2026)
 - **Archivada**: ruptura-retesteo en BTC 15m. Sin ventaja en 9 variantes in-sample (detalle en
-  `resultados/experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
+  `experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
 - **Archivada también en 1h** (prueba 004): ~0 R antes de costes, −0,07 R después; 0,27 ops/semana.
 - **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
@@ -43,6 +43,7 @@ No pasar de fase sin mi confirmación explícita.
 - `trend.py`: seguimiento de tendencia (Turtle System 1: Donchian 20/10, stop 2 ATR) con su
   propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
+- `experimentos.md`: registro de todas las pruebas (en git).
 - Salidas en `resultados/`; caché de datos en `datos/` (ambas en `.gitignore`).
 
 ## Comandos
@@ -75,7 +76,7 @@ Si algo de esto importa para un cambio, vuelve a comprobarlo en la documentació
    mejorar resultados. Si cambias el modelo de ejecución, dime qué cambia y por qué.
 3. **Nada de sobreoptimizar**: ajusta parámetros solo con el in-sample (`--split`, por
    defecto 70 %) y evalúa en el out-of-sample. Registra cada prueba (parámetros y resultado
-   OOS) en `resultados/experimentos.md`, incluidas las que salen mal.
+   OOS) en `experimentos.md`, incluidas las que salen mal.
 4. **Informes**: primero el out-of-sample; después nº de operaciones, esperanza en R tras
    costes, profit factor, drawdown, acierto, desglose por dirección y nivel, resultado por
    mes y comparación con buy & hold.
