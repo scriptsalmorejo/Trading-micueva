@@ -170,6 +170,11 @@ class NoLookAhead(unittest.TestCase):
     def test_prefix_invariance_fade_mode(self):
         self._assert_prefix_invariant(synthetic_bars(days=60, seed=3), StrategyConfig(mode="fade"), 10)
 
+    def test_prefix_invariance_1h(self):
+        bars = synthetic_bars(days=360, seed=3, interval_minutes=60)
+        scfg = StrategyConfig(interval_minutes=60, vwap_min_bars_in_day=1)
+        self._assert_prefix_invariant(bars, scfg, 10)
+
     def test_prefix_invariance_with_breakout_filters(self):
         scfg = StrategyConfig(breakout_buffer_atr=0.3, breakout_min_rel_volume=1.2)
         self._assert_prefix_invariant(synthetic_bars(days=180, seed=3), scfg, 15)
@@ -214,6 +219,17 @@ class Sanity(unittest.TestCase):
         s = summarize(res["trades"], res["equity"], bars)
         self.assertEqual(s["trades"], len(res["trades"]))
 
+    def test_funding_hours_per_interval(self):
+        for minutes, per_bar in ((60, 1), (240, 4)):
+            bars = synthetic_bars(days=240, seed=5, interval_minutes=minutes)
+            scfg = StrategyConfig(interval_minutes=minutes, vwap_min_bars_in_day=1)
+            res = Backtester(bars, scfg, BacktestConfig()).run()
+            self.assertGreater(len(res["trades"]), 3)
+            held = sum(t.exit_index - t.entry_index for t in res["trades"])
+            self.assertEqual(res["funding_hours"], per_bar * held)
+            net = sum(t.net_pnl for t in res["trades"])
+            self.assertAlmostEqual(res["final_equity"], 100 + net, places=4)
+
     def test_clean_bars(self):
         bars = [Bar(900_000, 1, 2, 0.5, 1.5, 1), Bar(0, 1, 2, 0.5, 1.5, 1), Bar(0, 1, 2, 0.5, 1.5, 1),
                 Bar(3 * 900_000, 1, 0.9, 0.5, 1, 1), Bar(4 * 900_000, 1, 2, 0.5, 1, 1)]
@@ -238,6 +254,26 @@ class Parsers(unittest.TestCase):
             out = data._parse_binance_csv(buf.getvalue())
             self.assertEqual(len(out), 1)
             self.assertEqual((out[0].t, out[0].c, out[0].tb), (1704067200000, 42050.0, 6.0))
+
+    def test_binance_funding_spread_hourly(self):
+        import io
+        import zipfile
+        from unittest import mock
+        import data
+        content = ("calc_time,funding_interval_hours,last_funding_rate\n"
+                   "1612137600001,8,0.0008\n")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("f.csv", content)
+        with mock.patch.object(data, "_get_bytes", return_value=buf.getvalue()):
+            out = data.download_binance_funding("BTCUSDT", "2021-02", "2021-02")
+        t = 1612137600000
+        self.assertEqual(sorted(out), [t - k * 3_600_000 for k in range(7, -1, -1)])
+        self.assertAlmostEqual(sum(out.values()), 0.0008)
+
+    def test_interval_label(self):
+        import data
+        self.assertEqual([data.interval_label(m) for m in (15, 60, 240)], ["15m", "1h", "4h"])
 
     def test_hyperliquid_candles_and_funding(self):
         from unittest import mock

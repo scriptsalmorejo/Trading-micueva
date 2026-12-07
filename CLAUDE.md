@@ -16,6 +16,15 @@ con **100 USDC**. Fases y orden obligatorio:
 
 No pasar de fase sin mi confirmación explícita.
 
+## Estado (diciembre 2026)
+- **Archivada**: ruptura-retesteo en BTC 15m. Sin ventaja en 9 variantes in-sample (detalle en
+  `resultados/experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
+- **Archivada también en 1h** (prueba 004): ~0 R antes de costes, −0,07 R después; 0,27 ops/semana.
+- Opciones nuevas: `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
+  filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
+  `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
+  Hyperliquid (antes de 2023) se completa con el real de Binance.
+
 ## Estructura
 - `config.py`: `StrategyConfig` (estrategia) y `BacktestConfig` (capital, riesgo, costes).
 - `data.py`: velas y funding de Hyperliquid (`/info`: `candleSnapshot`, `fundingHistory`),
@@ -38,7 +47,8 @@ python backtest.py --fuente hyperliquid --coin BTC         # últimas ~5000 vela
 python backtest.py --fuente sintetico                       # solo para probar el código
 ```
 Opciones: `--solo-largos`, `--solo-cortos`, `--sin-filtro-sesgo`, `--riesgo`,
-`--apalancamiento`, `--capital`, `--split`, `--salida`.
+`--apalancamiento`, `--capital`, `--split`, `--salida`, `--intervalo`, `--modo`,
+`--solo-in-sample` (ver "Estado").
 
 ## Hechos verificados (diciembre 2026)
 - Comisiones perps tier 0: taker 0,045 %, maker 0,015 %.

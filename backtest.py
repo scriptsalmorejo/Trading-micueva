@@ -25,8 +25,8 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 
 from config import BacktestConfig, StrategyConfig
-from data import (HOUR_MS, Bar, clean_bars, download_binance_klines, download_hl_candles,
-                  download_hl_funding, load_csv, load_funding, save_csv, save_funding,
+from data import (HOUR_MS, Bar, clean_bars, download_binance_funding, download_binance_klines,
+                  download_hl_candles, download_hl_funding, interval_label, load_csv, load_funding, save_csv, save_funding,
                   synthetic_bars, utc)
 from strategy import Plan, Strategy
 
@@ -164,6 +164,7 @@ class Backtester:
         curve: list[tuple[int, float]] = []
         skipped: Counter = Counter()
         funding_hours = funding_assumed = 0
+        step = self.scfg.interval_minutes * 60_000
 
         def close(pos: Position, price: float, reason: str, fee_rate: float, i: int):
             nonlocal cash
@@ -184,15 +185,18 @@ class Backtester:
                 round(p.reward_risk, 3), p.bias.net))
 
         for i, bar in enumerate(bars):
-            if pos is not None and pos.entry_index < i and bar.t % HOUR_MS == 0:
-                rate = self.funding.get(bar.t)
-                if rate is None:
-                    rate = cfg.default_hourly_funding
-                    funding_assumed += 1
-                funding_hours += 1
-                payment = pos.direction * pos.qty * bar.o * rate
-                cash -= payment
-                pos.funding += payment
+            if pos is not None and pos.entry_index < i:
+                # Cada hora en punto dentro de la vela (una en 15m/1h, cuatro en 4h).
+                first_hour = -(-bar.t // HOUR_MS) * HOUR_MS
+                for hour in range(first_hour, bar.t + step, HOUR_MS):
+                    rate = self.funding.get(hour)
+                    if rate is None:
+                        rate = cfg.default_hourly_funding
+                        funding_assumed += 1
+                    funding_hours += 1
+                    payment = pos.direction * pos.qty * bar.o * rate
+                    cash -= payment
+                    pos.funding += payment
 
             if order is not None and pos is None:
                 res = simulate_entry(order, bar, i, cfg)
@@ -359,25 +363,26 @@ def merge_bars(old: list[Bar], new: list[Bar]) -> list[Bar]:
 
 def get_data(args) -> tuple[list[Bar], dict[int, float]]:
     os.makedirs(args.cache, exist_ok=True)
-    interval = 15
+    interval = args.interval_minutes
+    iv = interval_label(interval)
     if args.fuente == "sintetico":
-        bars = synthetic_bars(days=args.dias_sinteticos, seed=args.semilla)
+        bars = synthetic_bars(days=args.dias_sinteticos, seed=args.semilla, interval_minutes=interval)
     elif args.fuente == "csv":
         bars = load_csv(args.csv)
     elif args.fuente == "hyperliquid":
-        path = os.path.join(args.cache, f"hl_{args.coin}_15m.csv")
+        path = os.path.join(args.cache, f"hl_{args.coin}_{iv}.csv")
         old = load_csv(path) if os.path.exists(path) else []
-        print(f"Descargando velas 15m de {args.coin} en Hyperliquid...")
+        print(f"Descargando velas {iv} de {args.coin} en Hyperliquid...")
         bars = merge_bars(old, download_hl_candles(args.coin, interval))
         save_csv(bars, path)
         print(f"  Guardadas en {path} (se acumulan entre ejecuciones)")
     else:
         hasta = args.hasta or "actual"
-        path = os.path.join(args.cache, f"binance_{args.symbol}_15m_{args.desde}_{hasta}.csv")
+        path = os.path.join(args.cache, f"binance_{args.symbol}_{iv}_{args.desde}_{hasta}.csv")
         if os.path.exists(path) and not args.refrescar:
             bars = load_csv(path)
         else:
-            print(f"Descargando {args.symbol} 15m de data.binance.vision desde {args.desde}...")
+            print(f"Descargando {args.symbol} {iv} de data.binance.vision desde {args.desde}...")
             bars = download_binance_klines(args.symbol, interval, args.desde, args.hasta)
             save_csv(bars, path)
     bars, report = clean_bars(bars, interval)
@@ -401,12 +406,30 @@ def get_data(args) -> tuple[list[Bar], dict[int, float]]:
     except RuntimeError as error:
         print(f"  No se pudo descargar ({error}); se usará la tasa fija donde falte.")
     funding = cached
+    hl_hours = sum(1 for t in funding if bars[0].t <= t <= bars[-1].t)
+    if args.fuente == "binance":
+        # Donde Hyperliquid no tiene histórico (antes de 2023), funding real de Binance.
+        bpath = os.path.join(args.cache, f"binance_funding_{args.symbol}_{args.desde}.csv")
+        if os.path.exists(bpath) and not args.refrescar:
+            bfund = load_funding(bpath)
+        else:
+            print(f"Descargando funding de {args.symbol} en data.binance.vision...")
+            bfund = download_binance_funding(args.symbol, args.desde, args.hasta)
+            save_funding(bfund, bpath)
+        added = 0
+        for t, rate in bfund.items():
+            if t not in funding:
+                funding[t] = rate
+                added += 1
+        funding = dict(funding)
+        print(f"  Funding: {hl_hours} h de Hyperliquid, {added} h de Binance para completar")
     return bars, funding
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Backtest ruptura-retesteo 15m para perpetuos")
+    ap = argparse.ArgumentParser(description="Backtest ruptura-retesteo para perpetuos (15m, 1h o 4h)")
     ap.add_argument("--fuente", choices=["hyperliquid", "binance", "csv", "sintetico"], default="hyperliquid")
+    ap.add_argument("--intervalo", choices=["15m", "1h", "4h"], default="15m")
     ap.add_argument("--coin", default="BTC", help="activo en Hyperliquid (velas y funding)")
     ap.add_argument("--symbol", default="BTCUSDT", help="par en Binance")
     ap.add_argument("--desde", default="2024-01", help="mes inicial Binance YYYY-MM")
@@ -440,10 +463,14 @@ def main() -> None:
     ap.add_argument("--dias-sinteticos", type=int, default=90)
     ap.add_argument("--semilla", type=int, default=7)
     args = ap.parse_args()
+    args.interval_minutes = {"15m": 15, "1h": 60, "4h": 240}[args.intervalo]
     if args.fuente == "csv" and not args.csv:
         ap.error("--fuente csv necesita --csv RUTA")
 
-    scfg = StrategyConfig(mode="fade" if args.modo == "fallo" else "breakout",
+    scfg = StrategyConfig(interval_minutes=args.interval_minutes,
+                          # el VWAP no se opera en su primera hora, sea cual sea el intervalo
+                          vwap_min_bars_in_day=max(1, 60 // args.interval_minutes),
+                          mode="fade" if args.modo == "fallo" else "breakout",
                           allow_long=not args.solo_cortos, allow_short=not args.solo_largos,
                           use_bias_filter=not args.sin_filtro_sesgo,
                           use_regime_trend=args.filtro_tendencia_4h,

@@ -27,6 +27,11 @@ BINANCE_VISION = "https://data.binance.vision/data/futures/um"
 HOUR_MS = 3_600_000
 
 
+def interval_label(minutes: int) -> str:
+    """15 -> '15m', 60 -> '1h', 240 -> '4h' (formato de Binance y Hyperliquid)."""
+    return f"{minutes // 60}h" if minutes % 60 == 0 else f"{minutes}m"
+
+
 @dataclass(slots=True)
 class Bar:
     t: int            # apertura de la vela, ms UTC
@@ -85,7 +90,7 @@ def download_hl_candles(coin: str = "BTC", interval_minutes: int = 15) -> list[B
     cursor = start
     while cursor < end:
         data = _post_json(HL_INFO_URL, {"type": "candleSnapshot", "req": {
-            "coin": coin, "interval": f"{interval_minutes}m", "startTime": cursor, "endTime": end}})
+            "coin": coin, "interval": interval_label(interval_minutes), "startTime": cursor, "endTime": end}})
         if not data:
             break
         for r in data:
@@ -149,7 +154,7 @@ def download_binance_klines(symbol: str = "BTCUSDT", interval_minutes: int = 15,
                             start_month: str = "2024-01", end_month: str | None = None,
                             verbose: bool = True) -> list[Bar]:
     """Meses completos en zip mensual; el mes en curso, día a día hasta ayer."""
-    iv = f"{interval_minutes}m"
+    iv = interval_label(interval_minutes)
     today = datetime.now(timezone.utc).date()
     end_month = end_month or f"{today.year}-{today.month:02d}"
     bars: list[Bar] = []
@@ -173,6 +178,32 @@ def download_binance_klines(symbol: str = "BTCUSDT", interval_minutes: int = 15,
         if verbose:
             print(f"  {y}-{m:02d}: {got} ficheros diarios")
     return bars
+
+
+def download_binance_funding(symbol: str = "BTCUSDT", start_month: str = "2020-01",
+                             end_month: str | None = None) -> dict[int, float]:
+    """Funding real de Binance (cada 8 h) repartido en tasas horarias: {hora_ms: tasa}.
+    La tasa liquidada en T cubre (T - n h, T]; se asigna tasa/n a cada una de esas n horas,
+    con la misma convención que Hyperliquid (positiva = pagan los largos)."""
+    today = datetime.now(timezone.utc).date()
+    end_month = end_month or f"{today.year}-{today.month:02d}"
+    out: dict[int, float] = {}
+    for y, m in _months(start_month, end_month):
+        url = f"{BINANCE_VISION}/monthly/fundingRate/{symbol}/{symbol}-fundingRate-{y}-{m:02d}.zip"
+        raw = _get_bytes(url)
+        if raw is None:
+            continue
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            for name in zf.namelist():
+                for row in csv.reader(io.StringIO(zf.read(name).decode())):
+                    if not row or not row[0].strip().isdigit():
+                        continue
+                    t = int(row[0]) // HOUR_MS * HOUR_MS
+                    n = int(row[1]) if row[1].strip() else 8
+                    rate = float(row[2])
+                    for k in range(n):
+                        out[t - k * HOUR_MS] = rate / n
+    return out
 
 
 # ---------------------------------------------------------------- CSV y validación
