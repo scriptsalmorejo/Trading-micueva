@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from config import StrategyConfig
 from data import Bar
 from indicators import (DAY_MS, atr_wilder, confirmed_pivots, daily_vwap, ema,
-                        same_slot_volume_baseline)
+                        higher_tf_trend, relative_volatility, same_slot_volume_baseline)
 
 
 @dataclass
@@ -94,6 +94,10 @@ class Strategy:
         self.vwap, self.vwap_n = daily_vwap(bars)
         self.vol_base = same_slot_volume_baseline(bars, cfg.volume_baseline_days, cfg.interval_minutes)
         self.pivots = confirmed_pivots(bars, cfg.pivot_span) if cfg.use_pivots else {}
+        self.htf_trend = (higher_tf_trend(bars, cfg.regime_trend_tf_minutes, cfg.regime_trend_ema,
+                                          cfg.interval_minutes) if cfg.use_regime_trend else None)
+        self.rel_vol = (relative_volatility(bars, self.atr, cfg.regime_vol_window_bars)
+                        if cfg.use_regime_vol else None)
         self.step = cfg.interval_minutes * 60_000
         self.bars_per_day = DAY_MS // self.step
         self.levels: dict[str, Level] = {}
@@ -245,6 +249,14 @@ class Strategy:
         bias = self.bias(i)
         if cfg.use_bias_filter and d * bias.net < cfg.min_bias_net:
             self.stats["skip_bias"] += 1
+            return None
+
+        if self.htf_trend is not None and self.htf_trend[i] != d:
+            self.stats["skip_regime_trend"] += 1
+            return None
+        if self.rel_vol is not None and (self.rel_vol[i] is None
+                                         or self.rel_vol[i] < cfg.regime_vol_min_ratio):
+            self.stats["skip_regime_vol"] += 1
             return None
 
         self.stats["plans"] += 1

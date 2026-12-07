@@ -52,6 +52,14 @@ class StrategyConfig:
     allow_long: bool = True
     allow_short: bool = True
 
+    # Filtros de régimen (experimento 001; apagados por defecto, parámetros fijados a priori)
+    use_regime_trend: bool = False      # solo a favor de la EMA del marco superior
+    regime_trend_tf_minutes: int = 240  # velas de 4 h (UTC), solo las ya cerradas
+    regime_trend_ema: int = 50          # EMA50 de 4 h (~8 días)
+    use_regime_vol: bool = False        # solo si la volatilidad relativa supera su mediana
+    regime_vol_window_bars: int = 2880  # mediana de ATR/precio de los últimos 30 días
+    regime_vol_min_ratio: float = 1.0   # ATR% actual / mediana >= este valor
+
 
 @dataclass
 class BacktestConfig:

@@ -3,6 +3,7 @@
 Devuelven listas alineadas con las velas; None mientras no hay datos suficientes.
 """
 
+import bisect
 from collections import deque
 
 from data import Bar
@@ -88,4 +89,53 @@ def confirmed_pivots(bars: list[Bar], span: int) -> dict[int, list[tuple[int, st
             out.setdefault(k + span, []).append((k, "pivot_high", bars[k].h))
         if all(bars[k].l < n.l for n in neighbors):
             out.setdefault(k + span, []).append((k, "pivot_low", bars[k].l))
+    return out
+
+
+def higher_tf_trend(bars: list[Bar], tf_minutes: int, period: int,
+                    interval_minutes: int) -> list[int | None]:
+    """Signo (+1/-1/0) de cierre frente a EMA(period) en un marco superior (p. ej. 4 h).
+    Solo usa velas del marco superior ya cerradas: una vela de 4 h se cierra con la
+    última vela de 15m de su bloque UTC. Antes de eso se mantiene el valor anterior."""
+    tf_ms, step = tf_minutes * 60_000, interval_minutes * 60_000
+    alpha = 2 / (period + 1)
+    seed: list[float] = []
+    current: float | None = None
+    last_close: float | None = None
+    out: list[int | None] = [None] * len(bars)
+    value: int | None = None
+    for i, b in enumerate(bars):
+        if (b.t + step) % tf_ms == 0:            # cierra un bloque del marco superior
+            last_close = b.c
+            if current is None:
+                seed.append(b.c)
+                if len(seed) == period:
+                    current = sum(seed) / period
+            else:
+                current = alpha * b.c + (1 - alpha) * current
+            if current is not None:
+                value = (last_close > current) - (last_close < current)
+        out[i] = value
+    return out
+
+
+def relative_volatility(bars: list[Bar], atr: list[float | None],
+                        window: int) -> list[float | None]:
+    """ATR/precio dividido por su mediana en las últimas `window` velas (incluida i)."""
+    out: list[float | None] = [None] * len(bars)
+    fifo: deque = deque()
+    ordered: list[float] = []
+    for i, b in enumerate(bars):
+        if atr[i] is None or b.c <= 0:
+            continue
+        x = atr[i] / b.c
+        fifo.append(x)
+        bisect.insort(ordered, x)
+        if len(fifo) > window:
+            old = fifo.popleft()
+            del ordered[bisect.bisect_left(ordered, old)]
+        if len(fifo) == window:
+            mid = window // 2
+            med = ordered[mid] if window % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+            out[i] = x / med if med > 0 else None
     return out

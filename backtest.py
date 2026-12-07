@@ -419,6 +419,12 @@ def main() -> None:
     ap.add_argument("--solo-largos", action="store_true")
     ap.add_argument("--solo-cortos", action="store_true")
     ap.add_argument("--sin-filtro-sesgo", action="store_true")
+    ap.add_argument("--filtro-tendencia-4h", action="store_true",
+                    help="solo a favor de la EMA50 de 4 h (experimento 001)")
+    ap.add_argument("--filtro-volatilidad", action="store_true",
+                    help="solo con ATR%% >= su mediana de 30 días (experimento 001)")
+    ap.add_argument("--solo-in-sample", action="store_true",
+                    help="corta los datos en --split y no calcula el out-of-sample")
     ap.add_argument("--split", type=float, default=0.7, help="fracción in-sample (0 = sin división)")
     ap.add_argument("--salida", default="resultados")
     ap.add_argument("--cache", default="datos")
@@ -430,10 +436,18 @@ def main() -> None:
         ap.error("--fuente csv necesita --csv RUTA")
 
     scfg = StrategyConfig(allow_long=not args.solo_cortos, allow_short=not args.solo_largos,
-                          use_bias_filter=not args.sin_filtro_sesgo)
+                          use_bias_filter=not args.sin_filtro_sesgo,
+                          use_regime_trend=args.filtro_tendencia_4h,
+                          use_regime_vol=args.filtro_volatilidad)
     bcfg = BacktestConfig(initial_equity=args.capital, risk_per_trade_pct=args.riesgo,
                           max_leverage=args.apalancamiento)
     bars, funding = get_data(args)
+    if args.solo_in_sample:
+        if not 0 < args.split < 1:
+            ap.error("--solo-in-sample necesita 0 < --split < 1")
+        bars = bars[:int(len(bars) * args.split)]
+        print(f"SOLO IN-SAMPLE: {len(bars)} velas hasta {utc(bars[-1].t).isoformat()}")
+        args.split = 0
     result = Backtester(bars, scfg, bcfg, funding).run()
     summary = {"total": summarize(result["trades"], result["equity"], bars)}
     print_report("TOTAL", summary["total"])

@@ -6,7 +6,8 @@ from backtest import (Backtester, Order, Position, simulate_entry, simulate_exit
                       size_position, summarize)
 from config import BacktestConfig, StrategyConfig
 from data import Bar, clean_bars, synthetic_bars
-from indicators import atr_wilder, daily_vwap, ema, same_slot_volume_baseline
+from indicators import (atr_wilder, daily_vwap, ema, higher_tf_trend, relative_volatility,
+                        same_slot_volume_baseline)
 from strategy import Bias, Plan
 
 CFG = BacktestConfig(slippage=0.0)
@@ -48,6 +49,26 @@ class Indicators(unittest.TestCase):
         bars = [Bar(d * day, 1, 1, 1, 1, v) for d, v in enumerate([10, 20, 30])]
         out = same_slot_volume_baseline(bars, 2, 15)
         self.assertEqual(out, [None, None, 15])
+
+
+    def test_higher_tf_trend_uses_closed_blocks_only(self):
+        step = 15 * 60_000
+        # 4 h = 16 velas de 15m; EMA de 2 bloques. Cierres de bloque: 10, 20, 12.
+        closes = [10] * 16 + [20] * 16 + [12] * 16
+        bars = [bar(c, c, c, c, t=k * step) for k, c in enumerate(closes)]
+        out = higher_tf_trend(bars, 240, 2, 15)
+        self.assertIsNone(out[30])            # el 2.º bloque aún no ha cerrado
+        self.assertEqual(out[31], 1)          # semilla SMA(10, 20) = 15 y cierre 20 > 15
+        self.assertEqual(out[46], 1)          # se mantiene hasta que cierra el 3.er bloque
+        self.assertEqual(out[47], -1)         # EMA = 2/3·12 + 1/3·15 = 13 y cierre 12 < 13
+
+    def test_relative_volatility_window(self):
+        bars = [bar(100, 100, 100, 100, t=k) for k in range(5)]
+        atr = [None, 1.0, 1.0, 2.0, 4.0]
+        out = relative_volatility(bars, atr, 3)
+        self.assertEqual(out[:3], [None, None, None])
+        self.assertAlmostEqual(out[3], 2.0)   # mediana(1, 1, 2) = 1
+        self.assertAlmostEqual(out[4], 2.0)   # mediana(1, 2, 4) = 2
 
 
 class Execution(unittest.TestCase):
@@ -127,6 +148,22 @@ class NoLookAhead(unittest.TestCase):
             a = [key(t) for t in full if t.exit_index < cut - 1]
             b = [key(t) for t in part if t.exit_reason != "end_of_data"]
             self.assertEqual(a, b, f"look-ahead detectado al cortar en {frac}")
+
+    def test_prefix_invariance_with_regime_filters(self):
+        bars = synthetic_bars(days=60, seed=3)
+        scfg = StrategyConfig(use_regime_trend=True, use_regime_vol=True,
+                              regime_vol_window_bars=96 * 7)
+        bcfg = BacktestConfig()
+        full = Backtester(bars, scfg, bcfg).run()["trades"]
+        self.assertGreater(len(full), 3)
+        for frac in (0.5, 0.7, 0.9):
+            cut = int(len(bars) * frac)
+            part = Backtester(bars[:cut], scfg, bcfg).run()["trades"]
+            key = lambda t: (t.entry_index, t.exit_index, t.direction, t.entry_price,
+                             t.exit_price, round(t.net_pnl, 6))
+            a = [key(t) for t in full if t.exit_index < cut - 1]
+            b = [key(t) for t in part if t.exit_reason != "end_of_data"]
+            self.assertEqual(a, b, f"look-ahead con filtros de régimen al cortar en {frac}")
 
 
 class Sanity(unittest.TestCase):
