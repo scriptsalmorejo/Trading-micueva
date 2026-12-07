@@ -149,13 +149,10 @@ class NoLookAhead(unittest.TestCase):
             b = [key(t) for t in part if t.exit_reason != "end_of_data"]
             self.assertEqual(a, b, f"look-ahead detectado al cortar en {frac}")
 
-    def test_prefix_invariance_with_regime_filters(self):
-        bars = synthetic_bars(days=60, seed=3)
-        scfg = StrategyConfig(use_regime_trend=True, use_regime_vol=True,
-                              regime_vol_window_bars=96 * 7)
+    def _assert_prefix_invariant(self, bars, scfg, min_trades):
         bcfg = BacktestConfig()
         full = Backtester(bars, scfg, bcfg).run()["trades"]
-        self.assertGreater(len(full), 3)
+        self.assertGreater(len(full), min_trades)
         for frac in (0.5, 0.7, 0.9):
             cut = int(len(bars) * frac)
             part = Backtester(bars[:cut], scfg, bcfg).run()["trades"]
@@ -163,7 +160,16 @@ class NoLookAhead(unittest.TestCase):
                              t.exit_price, round(t.net_pnl, 6))
             a = [key(t) for t in full if t.exit_index < cut - 1]
             b = [key(t) for t in part if t.exit_reason != "end_of_data"]
-            self.assertEqual(a, b, f"look-ahead con filtros de régimen al cortar en {frac}")
+            self.assertEqual(a, b, f"look-ahead al cortar en {frac}")
+
+    def test_prefix_invariance_with_regime_filters(self):
+        scfg = StrategyConfig(use_regime_trend=True, use_regime_vol=True,
+                              regime_vol_window_bars=96 * 7)
+        self._assert_prefix_invariant(synthetic_bars(days=120, seed=3), scfg, 25)
+
+    def test_prefix_invariance_with_breakout_filters(self):
+        scfg = StrategyConfig(breakout_buffer_atr=0.3, breakout_min_rel_volume=1.2)
+        self._assert_prefix_invariant(synthetic_bars(days=180, seed=3), scfg, 15)
 
 
 class Sanity(unittest.TestCase):

@@ -423,6 +423,12 @@ def main() -> None:
                     help="solo a favor de la EMA50 de 4 h (experimento 001)")
     ap.add_argument("--filtro-volatilidad", action="store_true",
                     help="solo con ATR%% >= su mediana de 30 días (experimento 001)")
+    ap.add_argument("--ruptura-atr", type=float, default=None,
+                    help="margen de cierre exigido en la ruptura, en ATR (experimento 002)")
+    ap.add_argument("--volumen-ruptura", type=float, default=0.0,
+                    help="volumen mínimo de la vela de ruptura frente a su franja (experimento 002)")
+    ap.add_argument("--excluir-niveles", default="",
+                    help="tipos de nivel sin setups, separados por comas (p. ej. pivot_low)")
     ap.add_argument("--solo-in-sample", action="store_true",
                     help="corta los datos en --split y no calcula el out-of-sample")
     ap.add_argument("--split", type=float, default=0.7, help="fracción in-sample (0 = sin división)")
@@ -438,7 +444,10 @@ def main() -> None:
     scfg = StrategyConfig(allow_long=not args.solo_cortos, allow_short=not args.solo_largos,
                           use_bias_filter=not args.sin_filtro_sesgo,
                           use_regime_trend=args.filtro_tendencia_4h,
-                          use_regime_vol=args.filtro_volatilidad)
+                          use_regime_vol=args.filtro_volatilidad,
+                          breakout_buffer_atr=args.ruptura_atr,
+                          breakout_min_rel_volume=args.volumen_ruptura,
+                          exclude_setup_levels=tuple(x for x in args.excluir_niveles.split(",") if x))
     bcfg = BacktestConfig(initial_equity=args.capital, risk_per_trade_pct=args.riesgo,
                           max_leverage=args.apalancamiento)
     bars, funding = get_data(args)

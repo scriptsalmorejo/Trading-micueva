@@ -23,6 +23,8 @@ class StrategyConfig:
 
     # Secuencia ruptura -> retesteo -> confirmación
     level_buffer_atr: float = 0.10  # margen alrededor del nivel (fracción de ATR)
+    breakout_buffer_atr: float | None = None  # margen exigido al cierre de ruptura (None = level_buffer_atr)
+    breakout_min_rel_volume: float = 0.0      # volumen ruptura / media misma franja (0 = sin filtro)
     max_retest_bars: int = 4        # velas máximas para retestear y para confirmar
     entry_chase_atr: float = 0.25   # cuánto se permite perseguir el gatillo
     max_entry_wait_bars: int = 2    # validez de la orden límite tras confirmar
@@ -51,6 +53,7 @@ class StrategyConfig:
     use_vwap_level: bool = True
     allow_long: bool = True
     allow_short: bool = True
+    exclude_setup_levels: tuple = ()    # tipos de nivel que no generan setups (siguen como objetivo)
 
     # Filtros de régimen (experimento 001; apagados por defecto, parámetros fijados a priori)
     use_regime_trend: bool = False      # solo a favor de la EMA del marco superior

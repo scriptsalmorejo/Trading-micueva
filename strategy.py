@@ -289,8 +289,15 @@ class Strategy:
                     plans.append(plan)
 
         buf_now, buf_prev = self.buffer(i), self.buffer(i - 1)
+        brk_now = buf_now
+        if self.cfg.breakout_buffer_atr is not None:
+            brk_now = max(bars[i].c * 1e-5, self.atr[i] * self.cfg.breakout_buffer_atr)
+        vol_ok = True
+        if self.cfg.breakout_min_rel_volume > 0:
+            base = self.vol_base[i]
+            vol_ok = base is not None and bars[i].v >= self.cfg.breakout_min_rel_volume * base
         for level in list(self.levels.values()):
-            if level.available_from > i - 1:
+            if level.available_from > i - 1 or level.kind in self.cfg.exclude_setup_levels:
                 continue
             cur, prev = self.level_price(level, i), self.level_price(level, i - 1)
             if cur is None or prev is None:
@@ -299,7 +306,10 @@ class Strategy:
                 key = (level.id, d)
                 if key in self.active or self.cooldown.get(key, -1) >= i:
                     continue
-                if d * (bars[i - 1].c - prev) <= buf_prev and d * (bars[i].c - cur) > buf_now:
+                if d * (bars[i - 1].c - prev) <= buf_prev and d * (bars[i].c - cur) > brk_now:
+                    if not vol_ok:
+                        self.stats["skip_breakout_volume"] += 1
+                        continue
                     self.active[key] = Setup(level, d, i)
                     self.stats["breakouts"] += 1
         return plans
