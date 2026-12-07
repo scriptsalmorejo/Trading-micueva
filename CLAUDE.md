@@ -20,8 +20,10 @@ No pasar de fase sin mi confirmación explícita.
 - **Archivada**: ruptura-retesteo en BTC 15m. Sin ventaja en 9 variantes in-sample (detalle en
   `resultados/experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
 - **Archivada también en 1h** (prueba 004): ~0 R antes de costes, −0,07 R después; 0,27 ops/semana.
-- **En estudio**: tendencia Turtle System 1 diario (`trend.py`, prueba 005). Positivo en IS y OOS
-  en BTC y ETH, pero solo 20 ops OOS por activo y muy concentrado en pocas operaciones.
+- **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
+  OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
+  los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
+  Validación multiactivo: `python cartera.py`.
 - Opciones nuevas: `--estrategia {ruptura,tendencia}`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
   `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
