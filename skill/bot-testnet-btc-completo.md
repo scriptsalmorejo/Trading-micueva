@@ -39,7 +39,7 @@ Turtle System 1 en velas **diarias** de BTC (UTC), las mismas reglas que el back
 - Señales con velas de **mainnet** (solo lectura); órdenes en **testnet**.
 Frecuencia esperada: ~10 operaciones al año. Lo normal es pasar semanas sin operar.
 
-Detalle de resultados del backtest y expectativas: [referencias/resultados.md](sección "Resultados del backtest y expectativas", más abajo).
+Detalle de resultados del backtest y expectativas: la sección "Resultados del backtest y expectativas", más abajo.
 
 ## Límites duros del bot
 | Límite | Valor |
@@ -68,7 +68,7 @@ Cualquier situación rara crea `estado/PARADA` y el bot no vuelve a operar hasta
 
 ## Qué hacer ante cada mensaje
 Guía completa por mensaje de bloqueo y por evento del diario:
-[referencias/diagnostico.md](sección "Diagnóstico", más abajo).
+la sección "Diagnóstico", más abajo.
 
 Procedimiento general ante un bloqueo:
 1. Pide la salida de `bot.py estado` y las últimas 40 líneas del log.
