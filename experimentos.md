@@ -260,3 +260,7 @@ Igual que 007 con `--riesgo 2`. El riesgo es decisión de gestión, no un parám
 - Criterio para pasar a real (CLAUDE.md): ≥ 4 semanas, ejecuciones como el backtest, sin fallos
   de órdenes, reconexión ni estado sin resolver. Con ~10 ops/año, la testnet valida la
   mecánica, no la ventaja.
+- 2026-12-07: bot instalado en el VPS de Rubén (Ubuntu 22.04, Python 3.10, systemd de usuario,
+  00:05 UTC, avisos por ntfy con resumen diario). Primera ejecución bloqueada correctamente por
+  un corto manual de prueba en la cuenta de testnet; cerrado con `bot.py parar` y reanudado.
+  Inicio efectivo de las 4 semanas de testnet: 2026-12-08 (primera ejecución programada).

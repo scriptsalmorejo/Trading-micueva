@@ -26,7 +26,9 @@ No pasar de fase sin mi confirmación explícita.
   Validación multiactivo: `python cartera.py`.
 - **Fase 2 (testnet) iniciada el 2026-12-07** con confirmación de Rubén: BTC diario, Turtle S1,
   2 % de riesgo, capital virtual 100 USDC. `bot.py` (solo testnet) y `test_bot.py`.
-  Señales con velas de mainnet (solo lectura); órdenes en testnet. El deslizamiento de testnet
+  Señales con velas de mainnet (solo lectura); órdenes en testnet. En marcha en el VPS de Rubén
+  desde el 2026-12-08 (systemd, 00:05 UTC, avisos ntfy); guía en `despliegue/VPS.md`.
+  No operar a mano en esa cuenta de testnet: el bot se bloquea ante posiciones que no conoce. El deslizamiento de testnet
   no es representativo (libro muy fino).
 - Opciones nuevas: `--estrategia {ruptura,tendencia}`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
