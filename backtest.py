@@ -437,9 +437,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Backtest ruptura-retesteo para perpetuos (15m, 1h o 4h)")
     ap.add_argument("--fuente", choices=["hyperliquid", "binance", "csv", "sintetico"], default="hyperliquid")
     ap.add_argument("--intervalo", choices=["15m", "1h", "4h", "1d"], default="15m")
-    ap.add_argument("--estrategia", choices=["ruptura", "tendencia", "retroceso"], default="ruptura",
+    ap.add_argument("--estrategia", choices=["ruptura", "tendencia", "retroceso", "intradia"], default="ruptura",
                     help="ruptura = backtest original; tendencia = Turtle System 1 (experimento 005); "
-                         "retroceso = primer retroceso a EMA9 a favor de 4 h (experimento 009)")
+                         "retroceso = primer retroceso a EMA9 a favor de 4 h (experimento 009); "
+                         "intradia = ruptura de 15m a favor del Turtle diario (experimento 012)")
     ap.add_argument("--coin", default="BTC", help="activo en Hyperliquid (velas y funding)")
     ap.add_argument("--symbol", default="BTCUSDT", help="par en Binance")
     ap.add_argument("--desde", default="2024-01", help="mes inicial Binance YYYY-MM")
@@ -466,6 +467,8 @@ def main() -> None:
                     help="ruptura = original; fallo = en contra de la ruptura fallida (experimento 003)")
     ap.add_argument("--filtro-sesion", action="store_true",
                     help="retroceso: solo entradas 09:30-12:00 y 14:30-18:30 de Madrid, laborables")
+    ap.add_argument("--control", action="store_true",
+                    help="intradia: sin filtro de régimen diario (prueba de control 012b)")
     ap.add_argument("--solo-in-sample", action="store_true",
                     help="corta los datos en --split y no calcula el out-of-sample")
     ap.add_argument("--split", type=float, default=0.7, help="fracción in-sample (0 = sin división)")
@@ -511,6 +514,12 @@ def main() -> None:
                               allow_long=not args.solo_cortos, allow_short=not args.solo_largos)
         result = PullbackBacktester(bars, pcfg, bcfg, funding).run()
         scfg = pcfg
+    elif args.estrategia == "intradia":
+        from intradia import IntradayBacktester, IntradayConfig
+        icfg = IntradayConfig(interval_minutes=args.interval_minutes, control=args.control,
+                              allow_long=not args.solo_cortos, allow_short=not args.solo_largos)
+        result = IntradayBacktester(bars, icfg, bcfg, funding).run()
+        scfg = icfg
     else:
         result = Backtester(bars, scfg, bcfg, funding).run()
     summary = {"total": summarize(result["trades"], result["equity"], bars)}

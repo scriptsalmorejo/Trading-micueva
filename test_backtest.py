@@ -570,6 +570,76 @@ class CarteraConjunta(unittest.TestCase):
             self.assertEqual(a, b, f"look-ahead en cartera al cortar en {frac}")
 
 
+class Intradia(unittest.TestCase):
+    """Experimento 012: ruptura de 15m a favor del régimen Turtle diario."""
+
+    def test_daily_aggregation_complete_days_only(self):
+        from intradia import daily_from_intraday
+        bars = synthetic_bars(days=3, seed=1)
+        daily = daily_from_intraday(bars[:-5], 15)
+        self.assertEqual(len(daily), 2)                     # el 3.er día está incompleto
+        d0 = bars[:96]
+        self.assertEqual((daily[0].o, daily[0].c), (d0[0].o, d0[-1].c))
+        self.assertEqual(daily[0].h, max(b.h for b in d0))
+        self.assertEqual(daily[0].l, min(b.l for b in d0))
+
+    def test_regime_matches_turtle_positions(self):
+        from intradia import DAY_MS, daily_regime
+        from trend import TrendBacktester, TrendConfig
+        daily = synthetic_bars(days=1500, seed=11, interval_minutes=1440)
+        reg = daily_regime(daily, TrendConfig())
+        cfg = BacktestConfig(initial_equity=1e9, slippage=0.0, max_leverage=1e9)
+        trades = TrendBacktester(daily, TrendConfig(), cfg).run()["trades"]
+        self.assertGreater(len(trades), 15)
+        held = {}
+        for t in trades:
+            d = 1 if t.direction == "largo" else -1
+            end = t.exit_index if t.exit_reason in ("stop", "stop_gap", "end_of_data") else t.exit_index - 1
+            for j in range(t.entry_index, end + 1):
+                held[j] = d
+        for j in range(30, len(daily)):
+            self.assertEqual(reg[daily[j].t // DAY_MS][0], held.get(j, 0), f"día {j}")
+
+    def _run(self, bars, **kw):
+        from intradia import IntradayBacktester, IntradayConfig
+        return IntradayBacktester(bars, IntradayConfig(**kw), BacktestConfig()).run()
+
+    def test_rules_one_per_day_direction_and_eod_exit(self):
+        from intradia import DAY_MS, daily_from_intraday, daily_regime
+        from trend import TrendConfig
+        bars = synthetic_bars(days=400, seed=4)
+        res = self._run(bars)
+        reg = daily_regime(daily_from_intraday(bars, 15), TrendConfig())
+        self.assertGreater(len(res["trades"]), 30)
+        days = [bars[t.entry_index].t // DAY_MS for t in res["trades"]]
+        self.assertEqual(len(days), len(set(days)))
+        for t in res["trades"]:
+            e, x = bars[t.entry_index], bars[t.exit_index]
+            self.assertEqual(e.t // DAY_MS, x.t // DAY_MS)  # nunca pasa la noche
+            r, atr_d = reg[e.t // DAY_MS]
+            self.assertEqual(1 if t.direction == "largo" else -1, r)
+            self.assertAlmostEqual(abs(t.entry_price - t.stop), 0.5 * atr_d, delta=0.01)
+            if t.exit_reason == "time":
+                self.assertEqual((x.t + 15 * 60_000) % DAY_MS, 0)
+
+    def test_prefix_invariance_and_accounting(self):
+        bars = synthetic_bars(days=300, seed=8)
+        for control in (False, True):
+            res = self._run(bars, control=control)
+            full = res["trades"]
+            self.assertGreater(len(full), 20)
+            self.assertAlmostEqual(res["final_equity"], 100 + sum(t.net_pnl for t in full), places=4)
+            for frac in (0.5, 0.73, 0.9):
+                cut = int(len(bars) * frac)
+                part = self._run(bars[:cut], control=control)["trades"]
+                key = lambda t: (t.entry_index, t.exit_index, t.direction, t.entry_price,
+                                 t.exit_price, round(t.net_pnl, 6))
+                a = [key(t) for t in full if t.exit_index < cut - 1]
+                # Si la última vela del corte cierra el día, la salida por tiempo es legítima.
+                b = [key(t) for t in part if t.exit_reason != "end_of_data" and t.exit_index < cut - 1]
+                self.assertEqual(a, b, f"look-ahead en intradía (control={control}) al cortar en {frac}")
+
+
 class Cartera(unittest.TestCase):
     def test_stats(self):
         from types import SimpleNamespace as T

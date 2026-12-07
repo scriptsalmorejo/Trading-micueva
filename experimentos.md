@@ -400,3 +400,41 @@ no es fuera de muestra para BTC/ETH (ya se usó en 005). Lo débil es la experie
 900-1.000 días sin nuevos máximos y años planos o negativos (2022, 2025). Diversificar con ETH
 apenas reduce riesgo (correlación alta). Decisión: el bot sigue igual (BTC solo, 2 %); añadir
 ETH no compensa con 100 USDC.
+
+## 012 — Ruptura intradía de 15m a favor de la tendencia diaria (registrada ANTES de ejecutar) — 2026-12-07
+
+Hipótesis elegida por Rubén: aprovechar la ventaja de la tendencia diaria (005-011) con
+entradas de 15m. Reglas fijadas a priori, sin barrido (`intradia.py`):
+- Régimen diario: estado de una posición Turtle S1 (20/10, stop 2 ATR20) simulada con velas
+  diarias UTC construidas con las de 15m (solo días completos). Se actualiza al cierre de cada
+  día (si el día toca el stop, pasa a plano) y se aplica a las velas de 15m del día siguiente:
+  +1 solo largos, −1 solo cortos, 0 no se opera.
+- Entrada: cierre de 15m por encima del máximo de las 16 velas anteriores (4 h) en régimen
+  +1 (por debajo del mínimo en −1). Máximo 1 entrada por día UTC; no en la última vela del día.
+  A mercado en la apertura siguiente (taker + deslizamiento).
+- Stop: entrada ∓ 0,5 × ATR20 diario del último día cerrado (stop ancho para que los costes
+  pesen poco en R). Por toque (si abre más allá, a la apertura).
+- Salida: stop o cierre de la última vela de 15m del día UTC (taker + deslizamiento). Sin objetivo.
+- Costes y tamaño del proyecto: riesgo 1 %, ≤ 5x, mínimo 10 USD, funding horario real.
+- Datos: Binance BTCUSDT perpetuo 15m, 2020-01 → hoy; split 70 %, `--solo-in-sample`.
+- Pruebas: 012a con régimen (la que decide). 012b control: mismas reglas sin régimen (cualquier
+  dirección, la primera ruptura del día), solo informativa: si 012a no mejora claramente a
+  012b, el filtro diario no aporta.
+- Criterio para mirar el OOS (una sola vez): 012a IS con E > +0,1 R tras costes, ≥ 100 ops,
+  PF > 1,2, ambas mitades positivas, cortos no claramente negativos y E mayor que 012b.
+
+### Resultados 012 in-sample (BTC 15m, 2020-01-01 → 2024-11-07, B&H +945 %)
+
+| Prueba | Ops IS | Ops/sem | E neto | E bruto | Coste/op | PF | DD | Acierto | Meses + | Mitades |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 012a con régimen | 1.163 | 4,6 | −0,032 R | +0,020 R | 0,05 R | 0,93 | −56,8 % | 38,9 % | 20/57 | +0,01 / −0,08 |
+| 012b control | 1.751 | 6,9 | −0,051 R | −0,010 R | 0,04 R | 0,88 | −73,1 % | 39,2 % | 20/59 | −0,03 / −0,07 |
+
+- 012a por año: 2020 +0,12 R · 2021 −0,08 · 2022 −0,07 · 2023 −0,07 · 2024 −0,08. Largos
+  −0,03 R (783), cortos −0,04 R (381). Régimen: 798 días largo, 398 corto, 556 plano.
+- El stop ancho cumple su objetivo (costes 0,05 R/op frente a 0,13-0,25 R antes), pero no hay
+  ventaja que proteger: +0,02 R antes de costes. El filtro diario mejora al control solo en
+  +0,02 R/op.
+- Lectura: la ventaja del Turtle diario viene de **mantener** la posición días o semanas en las
+  grandes tendencias; troceada en operaciones intradía que cierran cada noche, desaparece.
+- OOS: **no evaluado**. Decisión: **descartado**.

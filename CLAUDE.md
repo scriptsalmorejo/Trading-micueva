@@ -24,6 +24,9 @@ No pasar de fase sin mi confirmación explícita.
   primer retroceso a EMA9 a favor de EMA50/200 de 4 h, ADX y RSI. IS 15m −0,12 R (615 ops),
   1h −0,22 R, 15m con filtro de sesión −0,19 R; ~0 R o menos antes de costes. OOS no mirado.
   En SOL y ETH (prueba 010) pierde en 5 de 6; SOL 1h +0,15 R en IS pero ~0 R en OOS (90 ops).
+- **Archivada también la ruptura de 15m a favor del Turtle diario** (prueba 012, `intradia.py`,
+  `--estrategia intradia`): IS −0,03 R (1.163 ops; +0,02 R antes de costes). La ventaja diaria
+  no se traslada a operaciones que cierran cada día.
 - **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
   los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
@@ -36,7 +39,7 @@ No pasar de fase sin mi confirmación explícita.
   desde el 2026-12-08 (systemd, 00:05 UTC, avisos ntfy); guía en `despliegue/VPS.md`.
   No operar a mano en esa cuenta de testnet: el bot se bloquea ante posiciones que no conoce. El deslizamiento de testnet
   no es representativo (libro muy fino).
-- Opciones nuevas: `--estrategia {ruptura,tendencia,retroceso}`, `--filtro-sesion`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
+- Opciones nuevas: `--estrategia {ruptura,tendencia,retroceso,intradia}`, `--filtro-sesion`, `--control`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
   `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
   Hyperliquid (antes de 2023) se completa con el real de Binance.
@@ -56,6 +59,7 @@ No pasar de fase sin mi confirmación explícita.
   propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
 - `pullback.py`: retroceso a EMA9 a favor de 4 h (reglas del panel SolPulse, prueba 009).
 - `cartera_conjunta.py`: Turtle S1 con varios activos en una sola cuenta (prueba 011).
+- `intradia.py`: ruptura de 15m a favor del régimen Turtle diario (prueba 012).
 - `bot.py`: bot de testnet (estado, límites duros, conciliación, parada de emergencia, diario).
   `riesgo.py`: perfil de riesgo de una carpeta de resultados. `cartera.py`: validación multiactivo.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
