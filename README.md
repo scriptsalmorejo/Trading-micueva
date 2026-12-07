@@ -100,3 +100,28 @@ Todo se ajusta en `config.py`.
 Si el out-of-sample convence: ejecutar la misma lógica en tiempo real en la testnet de
 Hyperliquid, comparar cada operación con lo que dice el backtest y solo después usar
 dinero real.
+
+## Fase 2: bot en testnet (tendencia BTC diario)
+
+`bot.py` opera **solo en la testnet** de Hyperliquid la estrategia de tendencia (Turtle System 1
+diario, `trend.py`) con 2 % de riesgo sobre un capital virtual de 100 USDC. Las señales salen
+de las velas diarias de mainnet (solo lectura) con la misma función que el backtest.
+
+```bash
+pip install -r requirements-bot.txt
+cp .env.example .env            # clave de la API wallet de testnet + dirección principal
+python bot.py simular           # sin claves: qué haría hoy
+python bot.py estado            # cuenta y estado del bot
+python bot.py ejecutar          # una vez al día, a las 00:05 UTC (cron)
+python bot.py parar             # PARADA DE EMERGENCIA: cancela, cierra y bloquea
+python bot.py reanudar          # quitar el bloqueo tras revisar
+python bot.py comparar          # operaciones del bot frente al backtest
+python -m unittest test_bot -v
+```
+
+Límites duros (en el código, `Limits`): pérdida de más del 6 % desde la ejecución anterior,
+drawdown de más del 30 %, 1 entrada y 6 órdenes al día, apalancamiento ≤ 1,5x y nocional
+≤ 400 USD, un solo trade abierto (bloquea si hay posiciones en otros activos), y la clave de la
+wallet principal se rechaza. Cualquier situación rara (posición desconocida, stop rechazado,
+cierre parcial, error del exchange) bloquea el bot con `estado/PARADA` hasta revisarlo.
+Estado, diario de operaciones y log en `estado/` (fuera de git).

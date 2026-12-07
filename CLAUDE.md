@@ -24,6 +24,10 @@ No pasar de fase sin mi confirmación explícita.
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
   los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
   Validación multiactivo: `python cartera.py`.
+- **Fase 2 (testnet) iniciada el 2026-12-07** con confirmación de Rubén: BTC diario, Turtle S1,
+  2 % de riesgo, capital virtual 100 USDC. `bot.py` (solo testnet) y `test_bot.py`.
+  Señales con velas de mainnet (solo lectura); órdenes en testnet. El deslizamiento de testnet
+  no es representativo (libro muy fino).
 - Opciones nuevas: `--estrategia {ruptura,tendencia}`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
   `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
@@ -42,6 +46,8 @@ No pasar de fase sin mi confirmación explícita.
   división in-sample/out-of-sample y CLI.
 - `trend.py`: seguimiento de tendencia (Turtle System 1: Donchian 20/10, stop 2 ATR) con su
   propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
+- `bot.py`: bot de testnet (estado, límites duros, conciliación, parada de emergencia, diario).
+  `riesgo.py`: perfil de riesgo de una carpeta de resultados. `cartera.py`: validación multiactivo.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
 - `experimentos.md`: registro de todas las pruebas (en git).
 - Salidas en `resultados/`; caché de datos en `datos/` (ambas en `.gitignore`).
@@ -63,7 +69,10 @@ Opciones: `--solo-largos`, `--solo-cortos`, `--sin-filtro-sesgo`, `--riesgo`,
 - Orden mínima: 10 USD de nocional.
 - `candleSnapshot` solo da las 5000 velas más recientes (~52 días en 15m). El script las
   acumula en `datos/` entre ejecuciones.
-- SDK oficial: `hyperliquid-python-sdk`. Para operar, usar una **API wallet (agente)**, que
+- Faucet de testnet: 1.000 USDC de prueba en https://app.hyperliquid-testnet.xyz/drip, solo si la
+  misma dirección ha depositado en mainnet. API wallets: solo firman; para consultar hay que usar
+  la dirección principal; pueden caducar o podarse; no reutilizar direcciones (docs, dic. 2026).
+- SDK oficial: `hyperliquid-python-sdk` (0.24.1). Para operar, usar una **API wallet (agente)**, que
   puede abrir y cancelar órdenes pero no retirar fondos. `account_address` = dirección de
   la wallet principal.
 Si algo de esto importa para un cambio, vuelve a comprobarlo en la documentación oficial.

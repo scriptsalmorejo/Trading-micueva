@@ -34,6 +34,41 @@ class TrendConfig:
 
 
 @dataclass
+@dataclass
+class Decision:
+    exit: bool = False      # cerrar la posición actual en la próxima apertura
+    entry: int = 0          # +1/-1: abrir en la próxima apertura (tras cerrar si exit)
+    signal: int = 0         # señal de canal de entrada, aunque no se use (ya en esa dirección)
+    reason: str = ""        # "channel" | "reversal" | ""
+
+
+def turtle_decision(bars: list[Bar], i: int, atr_i: float | None, t: TrendConfig,
+                    pos_dir: int) -> Decision:
+    """Decisión al cierre de la vela i usando solo velas 0..i. pos_dir: 0, +1 o -1.
+    La usan el backtest y el bot, para que decidan exactamente igual."""
+    if i < max(t.entry_bars, t.exit_bars) or atr_i is None:
+        return Decision()
+    c = bars[i].c
+    entry_win = bars[i - t.entry_bars:i]
+    exit_win = bars[i - t.exit_bars:i]
+    hi, lo = max(b.h for b in entry_win), min(b.l for b in entry_win)
+    xhi, xlo = max(b.h for b in exit_win), min(b.l for b in exit_win)
+    d = Decision()
+    if (pos_dir == 1 and c < xlo) or (pos_dir == -1 and c > xhi):
+        d.exit, d.reason = True, "channel"
+    if c > hi and t.allow_long:
+        d.signal = 1
+    elif c < lo and t.allow_short:
+        d.signal = -1
+    if d.signal:
+        if pos_dir == -d.signal and not d.exit:
+            d.exit, d.reason = True, "reversal"
+        if pos_dir == 0 or d.exit:
+            d.entry = d.signal
+    return d
+
+
+@dataclass
 class _Pos:
     direction: int
     qty: float
@@ -51,13 +86,6 @@ class TrendBacktester:
         self.bars, self.tcfg, self.bcfg = bars, tcfg, bcfg
         self.funding = funding or {}
         self.atr = atr_wilder(bars, tcfg.atr_period)
-
-    def _channel(self, i: int, n: int) -> tuple[float, float] | None:
-        """(máximo, mínimo) de las n velas anteriores a i, sin incluir i."""
-        if i < n:
-            return None
-        window = self.bars[i - n:i]
-        return max(b.h for b in window), min(b.l for b in window)
 
     def run(self) -> dict:
         bars, cfg, t = self.bars, self.bcfg, self.tcfg
@@ -130,29 +158,15 @@ class TrendBacktester:
                     close(pos, pos.stop * (1 - d * cfg.slippage), "stop", cfg.taker_fee, i)
                     pos = None
 
-            # 4) Señales al cierre de i (solo velas 0..i).
-            entry_ch = self._channel(i, t.entry_bars)
-            exit_ch = self._channel(i, t.exit_bars)
-            if entry_ch is not None and exit_ch is not None and self.atr[i] is not None:
-                hi, lo = entry_ch
-                xhi, xlo = exit_ch
-                if pos is not None:
-                    if (pos.direction == 1 and bar.c < xlo) or (pos.direction == -1 and bar.c > xhi):
-                        pending_exit = True
-                        stats["exit_signals"] += 1
-                want = 0
-                if bar.c > hi and t.allow_long:
-                    want = 1
-                elif bar.c < lo and t.allow_short:
-                    want = -1
-                if want:
-                    stats["entry_signals"] += 1
-                    flat_next = pos is None or pending_exit or pos.direction != want
-                    if pos is not None and pos.direction != want and not pending_exit:
-                        pending_exit = True      # señal contraria: cerrar y girar
-                        stats["reversals"] += 1
-                    if flat_next:
-                        pending_entry, pending_entry_atr = want, self.atr[i]
+            # 4) Señales al cierre de i (solo velas 0..i), con la misma función que usa el bot.
+            d = turtle_decision(bars, i, self.atr[i], t, pos.direction if pos else 0)
+            if d.exit:
+                pending_exit = True
+                stats["reversals" if d.reason == "reversal" else "exit_signals"] += 1
+            if d.signal:
+                stats["entry_signals"] += 1
+            if d.entry:
+                pending_entry, pending_entry_atr = d.entry, self.atr[i]
 
             mtm = pos.direction * pos.qty * (bar.c - pos.entry_price) if pos else 0.0
             curve.append((bar.t, cash + mtm))

@@ -3,3 +3,4 @@ resultados/
 __pycache__/
 .env
 agent.json
+estado/
