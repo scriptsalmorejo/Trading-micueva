@@ -28,7 +28,9 @@ HOUR_MS = 3_600_000
 
 
 def interval_label(minutes: int) -> str:
-    """15 -> '15m', 60 -> '1h', 240 -> '4h' (formato de Binance y Hyperliquid)."""
+    """15 -> '15m', 60 -> '1h', 240 -> '4h', 1440 -> '1d' (formato de Binance y Hyperliquid)."""
+    if minutes % 1440 == 0:
+        return f"{minutes // 1440}d"
     return f"{minutes // 60}h" if minutes % 60 == 0 else f"{minutes}m"
 
 

@@ -273,7 +273,7 @@ class Parsers(unittest.TestCase):
 
     def test_interval_label(self):
         import data
-        self.assertEqual([data.interval_label(m) for m in (15, 60, 240)], ["15m", "1h", "4h"])
+        self.assertEqual([data.interval_label(m) for m in (15, 60, 240, 1440)], ["15m", "1h", "4h", "1d"])
 
     def test_hyperliquid_candles_and_funding(self):
         from unittest import mock
@@ -297,6 +297,85 @@ class Parsers(unittest.TestCase):
         with mock.patch.object(data, "_post_json", side_effect=lambda *a, **k: next(calls)), \
                 mock.patch.object(data.time, "sleep"):
             self.assertEqual(data.download_hl_funding("BTC", 0, 3_600_000 * 11), {36_000_000: 0.0000125})
+
+
+class Trend(unittest.TestCase):
+    DAY = 86_400_000
+
+    def _bars(self, closes):
+        out = []
+        for k, c in enumerate(closes):
+            prev = closes[k - 1] if k else c
+            out.append(Bar(k * self.DAY, prev, max(prev, c) + 0.5, min(prev, c) - 0.5, c, 100.0))
+        return out
+
+    def _run(self, bars, equity=100.0, **kw):
+        from trend import TrendBacktester, TrendConfig
+        cfg = BacktestConfig(slippage=0.0, default_hourly_funding=0.0, initial_equity=equity)
+        tcfg = TrendConfig(entry_bars=5, exit_bars=3, atr_period=3, **kw)
+        return TrendBacktester(bars, tcfg, cfg).run()
+
+    def test_long_entry_next_open_and_channel_exit(self):
+        closes = [100] * 8 + [101, 102, 103, 104, 105, 106, 107, 100, 99, 99]
+        res = self._run(self._bars(closes))
+        t = res["trades"][0]
+        self.assertEqual(t.direction, "largo")
+        self.assertEqual(t.entry_index, 9)                  # señal al cierre de 8
+        self.assertEqual(t.entry_price, 101.0)               # apertura de 9 = cierre de 8
+        self.assertEqual(t.exit_reason, "channel")
+        self.assertEqual(t.exit_index, 16)                  # cierre 100 en 15 < mínimo 3 previas
+        self.assertEqual(t.exit_price, 100.0)
+
+    def test_initial_stop_two_atr(self):
+        from indicators import atr_wilder
+        closes = [100] * 8 + [101, 102, 90, 90]
+        bars = self._bars(closes)
+        res = self._run(bars)
+        t = res["trades"][0]
+        atr = atr_wilder(bars, 3)[8]
+        self.assertAlmostEqual(t.stop, 101.0 - 2 * atr, places=3)
+        self.assertIn(t.exit_reason, ("stop", "stop_gap"))
+
+    def test_reversal_same_open(self):
+        # Stop lejano (10 ATR) para que la caída a 95 no lo toque: sale por señal contraria.
+        closes = [100] * 8 + [101, 102, 103, 95, 95, 95]
+        res = self._run(self._bars(closes), equity=10_000.0, stop_atr=10.0)
+        first, second = res["trades"][:2]
+        self.assertEqual((first.direction, first.exit_reason, first.exit_index), ("largo", "channel", 12))
+        self.assertEqual((second.direction, second.entry_index), ("corto", 12))
+
+    def test_prefix_invariance_and_accounting(self):
+        from trend import TrendBacktester, TrendConfig
+        bars = synthetic_bars(days=1500, seed=11, interval_minutes=1440)
+        bcfg, tcfg = BacktestConfig(), TrendConfig()
+        res = TrendBacktester(bars, tcfg, bcfg).run()
+        full = res["trades"]
+        self.assertGreater(len(full), 15)
+        net = sum(t.net_pnl for t in full)
+        self.assertAlmostEqual(res["final_equity"], 100 + net, places=4)
+        held = sum(t.exit_index - t.entry_index for t in full)
+        self.assertEqual(res["funding_hours"], 24 * held)
+        for frac in (0.5, 0.7, 0.9):
+            cut = int(len(bars) * frac)
+            part = TrendBacktester(bars[:cut], tcfg, bcfg).run()["trades"]
+            key = lambda t: (t.entry_index, t.exit_index, t.direction, t.entry_price,
+                             t.exit_price, round(t.net_pnl, 6))
+            a = [key(t) for t in full if t.exit_index < cut - 1]
+            b = [key(t) for t in part if t.exit_reason != "end_of_data"]
+            self.assertEqual(a, b, f"look-ahead en tendencia al cortar en {frac}")
+
+    def test_random_walk_no_edge_before_costs(self):
+        from trend import TrendBacktester, TrendConfig
+        total, n = 0.0, 0
+        cfg = BacktestConfig(taker_fee=0, maker_fee=0, slippage=0, default_hourly_funding=0)
+        for seed in range(20):
+            bars = synthetic_bars(days=1000, seed=200 + seed, interval_minutes=1440,
+                                  drift_scale=0.0, with_taker=False)
+            for t in TrendBacktester(bars, TrendConfig(), cfg).run()["trades"]:
+                total += t.r_multiple
+                n += 1
+        self.assertGreater(n, 200)
+        self.assertLess(abs(total / n), 0.25, f"esperanza {total / n:.3f} R en paseo aleatorio")
 
 
 if __name__ == "__main__":

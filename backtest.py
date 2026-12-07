@@ -316,7 +316,7 @@ def split_summary(result: dict, bars: list[Bar], fraction: float) -> dict:
 def print_report(title: str, s: dict) -> None:
     print(f"\n=== {title} ===")
     print(f"Periodo: {s['period_from'][:16]} -> {s['period_to'][:16]} ({s['days']} días)")
-    print(f"BTC buy & hold: {s['buy_and_hold_pct']} %")
+    print(f"Buy & hold: {s['buy_and_hold_pct']} %")
     print(f"Operaciones: {s['trades']}")
     if not s["trades"]:
         return
@@ -429,7 +429,9 @@ def get_data(args) -> tuple[list[Bar], dict[int, float]]:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Backtest ruptura-retesteo para perpetuos (15m, 1h o 4h)")
     ap.add_argument("--fuente", choices=["hyperliquid", "binance", "csv", "sintetico"], default="hyperliquid")
-    ap.add_argument("--intervalo", choices=["15m", "1h", "4h"], default="15m")
+    ap.add_argument("--intervalo", choices=["15m", "1h", "4h", "1d"], default="15m")
+    ap.add_argument("--estrategia", choices=["ruptura", "tendencia"], default="ruptura",
+                    help="ruptura = backtest original; tendencia = Turtle System 1 (experimento 005)")
     ap.add_argument("--coin", default="BTC", help="activo en Hyperliquid (velas y funding)")
     ap.add_argument("--symbol", default="BTCUSDT", help="par en Binance")
     ap.add_argument("--desde", default="2024-01", help="mes inicial Binance YYYY-MM")
@@ -463,7 +465,7 @@ def main() -> None:
     ap.add_argument("--dias-sinteticos", type=int, default=90)
     ap.add_argument("--semilla", type=int, default=7)
     args = ap.parse_args()
-    args.interval_minutes = {"15m": 15, "1h": 60, "4h": 240}[args.intervalo]
+    args.interval_minutes = {"15m": 15, "1h": 60, "4h": 240, "1d": 1440}[args.intervalo]
     if args.fuente == "csv" and not args.csv:
         ap.error("--fuente csv necesita --csv RUTA")
 
@@ -487,7 +489,14 @@ def main() -> None:
         bars = bars[:int(len(bars) * args.split)]
         print(f"SOLO IN-SAMPLE: {len(bars)} velas hasta {utc(bars[-1].t).isoformat()}")
         args.split = 0
-    result = Backtester(bars, scfg, bcfg, funding).run()
+    if args.estrategia == "tendencia":
+        from trend import TrendBacktester, TrendConfig
+        tcfg = TrendConfig(interval_minutes=args.interval_minutes, allow_long=not args.solo_cortos,
+                           allow_short=not args.solo_largos)
+        result = TrendBacktester(bars, tcfg, bcfg, funding).run()
+        scfg = tcfg
+    else:
+        result = Backtester(bars, scfg, bcfg, funding).run()
     summary = {"total": summarize(result["trades"], result["equity"], bars)}
     print_report("TOTAL", summary["total"])
     if 0 < args.split < 1:

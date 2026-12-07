@@ -20,7 +20,9 @@ No pasar de fase sin mi confirmación explícita.
 - **Archivada**: ruptura-retesteo en BTC 15m. Sin ventaja en 9 variantes in-sample (detalle en
   `resultados/experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
 - **Archivada también en 1h** (prueba 004): ~0 R antes de costes, −0,07 R después; 0,27 ops/semana.
-- Opciones nuevas: `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
+- **En estudio**: tendencia Turtle System 1 diario (`trend.py`, prueba 005). Positivo en IS y OOS
+  en BTC y ETH, pero solo 20 ops OOS por activo y muy concentrado en pocas operaciones.
+- Opciones nuevas: `--estrategia {ruptura,tendencia}`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
   `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
   Hyperliquid (antes de 2023) se completa con el real de Binance.
@@ -36,6 +38,8 @@ No pasar de fase sin mi confirmación explícita.
   ruptura → retesteo → confirmación, plan (entrada, stop, objetivo) y sesgo de 100 puntos.
 - `backtest.py`: simulación vela a vela, tamaño por riesgo, comisiones, funding, métricas,
   división in-sample/out-of-sample y CLI.
+- `trend.py`: seguimiento de tendencia (Turtle System 1: Donchian 20/10, stop 2 ATR) con su
+  propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
 - Salidas en `resultados/`; caché de datos en `datos/` (ambas en `.gitignore`).
 
