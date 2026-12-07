@@ -24,12 +24,14 @@ git config core.sshCommand "ssh -i ~/.ssh/trading_deploy"
 ```
 
 ## 3. Instalar
+Antes, desde un usuario con sudo (no `bot`): `sudo loginctl enable-linger bot`. Así el
+temporizador funciona sin sesión abierta. Después, como `bot`:
 ```bash
+export XDG_RUNTIME_DIR=/run/user/$(id -u)   # necesario si entraste con "sudo su - bot"
 bash despliegue/instalar.sh
 nano .env                 # HL_AGENT_PRIVATE_KEY (API wallet de testnet) y HL_ACCOUNT_ADDRESS
 .venv/bin/python bot.py simular
 .venv/bin/python bot.py estado
-sudo loginctl enable-linger $USER
 systemctl --user enable --now bot-testnet.timer
 systemctl --user list-timers bot-testnet.timer     # próxima ejecución: 00:05 UTC
 ```
