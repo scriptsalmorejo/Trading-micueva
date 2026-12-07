@@ -20,6 +20,9 @@ No pasar de fase sin mi confirmación explícita.
 - **Archivada**: ruptura-retesteo en BTC 15m. Sin ventaja en 9 variantes in-sample (detalle en
   `experimentos.md`, desde la prueba 000 hasta el ARCHIVO).
 - **Archivada también en 1h** (prueba 004): ~0 R antes de costes, −0,07 R después; 0,27 ops/semana.
+- **Archivado también el panel "SolPulse"** (prueba 009, `pullback.py`, `--estrategia retroceso`):
+  primer retroceso a EMA9 a favor de EMA50/200 de 4 h, ADX y RSI. IS 15m −0,12 R (615 ops),
+  1h −0,22 R, 15m con filtro de sesión −0,19 R; ~0 R o menos antes de costes. OOS no mirado.
 - **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
   los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
@@ -30,7 +33,7 @@ No pasar de fase sin mi confirmación explícita.
   desde el 2026-12-08 (systemd, 00:05 UTC, avisos ntfy); guía en `despliegue/VPS.md`.
   No operar a mano en esa cuenta de testnet: el bot se bloquea ante posiciones que no conoce. El deslizamiento de testnet
   no es representativo (libro muy fino).
-- Opciones nuevas: `--estrategia {ruptura,tendencia}`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
+- Opciones nuevas: `--estrategia {ruptura,tendencia,retroceso}`, `--filtro-sesion`, `--intervalo 1d`, `--intervalo {15m,1h,4h}`, `--modo {ruptura,fallo}`, `--solo-in-sample`,
   filtros opcionales (`--filtro-tendencia-4h`, `--filtro-volatilidad`, `--ruptura-atr`,
   `--volumen-ruptura`, `--excluir-niveles`). Con `--fuente binance`, el funding que falta en
   Hyperliquid (antes de 2023) se completa con el real de Binance.
@@ -48,6 +51,7 @@ No pasar de fase sin mi confirmación explícita.
   división in-sample/out-of-sample y CLI.
 - `trend.py`: seguimiento de tendencia (Turtle System 1: Donchian 20/10, stop 2 ATR) con su
   propio motor; reutiliza costes, tamaño, funding y métricas de `backtest.py`.
+- `pullback.py`: retroceso a EMA9 a favor de 4 h (reglas del panel SolPulse, prueba 009).
 - `bot.py`: bot de testnet (estado, límites duros, conciliación, parada de emergencia, diario).
   `riesgo.py`: perfil de riesgo de una carpeta de resultados. `cartera.py`: validación multiactivo.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.

@@ -264,3 +264,45 @@ Igual que 007 con `--riesgo 2`. El riesgo es decisión de gestión, no un parám
   00:05 UTC, avisos por ntfy con resumen diario). Primera ejecución bloqueada correctamente por
   un corto manual de prueba en la cuenta de testnet; cerrado con `bot.py parar` y reanudado.
   Inicio efectivo de las 4 semanas de testnet: 2026-12-08 (primera ejecución programada).
+
+## 009 — Panel "SolPulse" v5.6.1: primer retroceso a EMA9 a favor de 4 h (registrada ANTES de ejecutar) — 2026-12-07
+
+Origen: panel HTML de señales que Rubén usa a mano (BTC/SOL/ETH, 15m y 1h). Se traducen sus
+reglas sin cambiar ningún número; solo se añade lo que el panel no define (`pullback.py`):
+- Filtro 4 h: EMA50 > EMA200 (cierres de 4 h cerrados, semilla SMA) y cierre > EMA50 → solo
+  largos; en espejo cortos; si no, nada ("transición").
+- ADX(14) ≥ 20; RSI(14) en 38-65 (largos) / 35-62 (cortos); EMA9 frente a EMA21 a favor.
+- Evento (elegido por Rubén): un cruce EMA9/EMA21 arma la dirección; el **primer retroceso**
+  (primera vela posterior cuyo mínimo toca la EMA9; máximo en cortos) consume el armado. Hay
+  señal si a su cierre se cumplen los filtros y el cierre sigue más allá de la EMA21.
+- Stop = cierre ∓ max(1,5·ATR14, 0,3 %); objetivo 2R; sin salida por tiempo. Entrada a mercado
+  en la apertura siguiente; anti-FOMO del panel: descarte si deriva > 0,35 ATR o R:R < 1,8.
+- Diferencias con el panel: tamaño por riesgo (1 %, ≤ 5x) en vez de colateral × apalancamiento;
+  costes del proyecto (taker 0,045 % + 0,02 % desliz., objetivo maker 0,015 %, funding real)
+  en vez de 0,12 % sin funding; velas de Binance perpetuo (el panel usa Binance spot).
+- Datos: Binance BTCUSDT perpetuo; 15m desde 2022-01, 1h desde 2020-01; split 70 %,
+  `--solo-in-sample`.
+- Pruebas, solo estas: 009a 15m (la que decide), 009b 1h, 009c 15m `--filtro-sesion`
+  (09:30-12:00 y 14:30-18:30 Madrid, laborables: el consejo horario del panel).
+- Criterio para mirar el OOS (una sola vez): IS con E > +0,1 R tras costes, ≥ 100 ops,
+  PF > 1,2, ambas mitades del IS positivas y no dependiente solo de los largos.
+
+### Resultados 009 in-sample (15m: 2022-01-01 → 2025-06-14, B&H +126 %; 1h: 2020-01-01 → 2024-11-07, B&H +946 %)
+
+| Prueba | Ops IS | Ops/sem | E neto | E bruto | Coste/op | PF | DD | Acierto | Meses + | Mitades |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 009a 15m | 615 | 3,41 | −0,121 R | +0,011 R | 0,13 R | 0,79 | −56,1 % | 35,9 % | 17/41 | −0,18 / −0,07 |
+| 009b 1h | 232 | 0,92 | −0,217 R | −0,140 R | 0,08 R | 0,66 | −47,8 % | 29,3 % | 17/57 | −0,27 / −0,17 |
+| 009c 15m + sesión | 149 | 0,83 | −0,186 R | −0,072 R | 0,11 R | 0,72 | −29,5 % | 32,2 % | 16/40 | −0,16 / −0,22 |
+
+- 009a: largos −0,12 R (320), cortos −0,12 R (295). Por sesión de Madrid: UE −0,27 R (34),
+  NY −0,17 R (111), fin de semana −0,14 R (155), resto −0,08 R (315): las "ventanas óptimas"
+  del panel son las peores.
+- 009b: largos −0,24 R aun con BTC ×10,5 en el periodo. Antes de costes ya pierde.
+- Embudo 009a: 5.424 primeros retrocesos → 2.949 fuera por régimen 4 h, 813 por ADX,
+  786 por cerrar bajo EMA21, 78 por RSI → 649 señales. Anti-FOMO casi no actúa (2 descartes).
+- Lectura: antes de costes ≈ 0 R (15m) o negativo (1h), como un paseo aleatorio; los costes
+  (0,08-0,13 R/op con tamaño por riesgo) lo dejan claramente negativo. Con el modelo del panel
+  (0,12 % de comisiones sobre nocional con apalancamiento fijo) el coste en R sería mayor.
+- OOS: **no evaluado** (ninguna prueba cumple el criterio). Decisión: **descartado**. El panel
+  no tiene ventaja en BTC 15m/1h con estas reglas; no se ajustan parámetros para rescatarlo.

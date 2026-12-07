@@ -378,6 +378,141 @@ class Trend(unittest.TestCase):
         self.assertLess(abs(total / n), 0.25, f"esperanza {total / n:.3f} R en paseo aleatorio")
 
 
+class Pullback(unittest.TestCase):
+    """Experimento 009: primer retroceso a EMA9 a favor de la tendencia de 4 h."""
+
+    def test_rsi_wilder(self):
+        from indicators import rsi_wilder
+        out = rsi_wilder([float(x) for x in range(20)], 14)
+        self.assertIsNone(out[13])
+        self.assertEqual(out[14], 100.0)
+        alt = rsi_wilder([100.0, 101.0] * 20, 14)
+        self.assertAlmostEqual(alt[14], 50.0, places=6)       # 7 subidas y 7 bajadas iguales
+        # La vela 15 sube 1: ganancia media (0,5·13 + 1)/14 y pérdida media 0,5·13/14.
+        self.assertAlmostEqual(alt[15], 100 - 100 / (1 + (7.5 / 14) / (6.5 / 14)), places=6)
+
+    def test_adx_warmup_and_trend(self):
+        from indicators import adx_wilder
+        bars = [bar(100 + k, 101 + k, 99 + k, 100.5 + k, t=k) for k in range(60)]
+        out = adx_wilder(bars, 14)
+        self.assertIsNone(out[26])
+        self.assertIsNotNone(out[27])                       # 1.er DX en la vela 14; 14 DX -> 27
+        self.assertGreater(out[-1], 90)                     # subida perfecta: ADX ~100
+
+    def test_higher_tf_ema_closed_blocks_only(self):
+        from indicators import higher_tf_ema
+        step = 15 * 60_000
+        closes = [10] * 16 + [20] * 16 + [12] * 16
+        bars = [bar(c, c, c, c, t=k * step) for k, c in enumerate(closes)]
+        out = higher_tf_ema(bars, 240, 2, 15)
+        self.assertIsNone(out[30])
+        self.assertEqual(out[31], 15.0)
+        self.assertEqual(out[46], 15.0)
+        self.assertAlmostEqual(out[47], 13.0)
+
+    def test_madrid_session_with_dst(self):
+        from datetime import datetime, timezone
+        from pullback import madrid_session
+        ms = lambda *a: int(datetime(*a, tzinfo=timezone.utc).timestamp() * 1000)
+        self.assertEqual(madrid_session(ms(2026, 7, 1, 8, 0)), "eu")     # 10:00 CEST
+        self.assertEqual(madrid_session(ms(2026, 1, 7, 8, 0)), "otra")   # 09:00 CET
+        self.assertEqual(madrid_session(ms(2026, 1, 7, 14, 0)), "ny")    # 15:00 CET
+        self.assertEqual(madrid_session(ms(2026, 1, 10, 14, 0)), "fin_de_semana")
+
+    def _signals(self, bars, **kw):
+        from pullback import PullbackConfig, pullback_signals
+        return pullback_signals(bars, PullbackConfig(**kw))
+
+    def test_signals_are_first_touch_after_cross_and_pass_filters(self):
+        from indicators import adx_wilder, atr_wilder, ema, higher_tf_ema, rsi_wilder
+        bars = synthetic_bars(days=120, seed=21)
+        sig, stats = self._signals(bars)
+        self.assertGreater(len(sig), 20)
+        c = [b.c for b in bars]
+        f, s = ema(c, 9), ema(c, 21)
+        rsi, atr, adx = rsi_wilder(c, 14), atr_wilder(bars, 14), adx_wilder(bars, 14)
+        t50, t200 = higher_tf_ema(bars, 240, 50, 15), higher_tf_ema(bars, 240, 200, 15)
+        for i, x in sig.items():
+            d = x.direction
+            ok = lambda j: None not in (f[j], s[j], f[j - 1], s[j - 1])
+            k = max(j for j in range(1, i) if ok(j) and (
+                (f[j] > s[j] and f[j - 1] <= s[j - 1]) or (f[j] < s[j] and f[j - 1] >= s[j - 1])))
+            self.assertEqual(d, 1 if f[k] > s[k] else -1)       # dirección del último cruce
+            touch = lambda j: bars[j].l <= f[j] if d == 1 else bars[j].h >= f[j]
+            self.assertTrue(touch(i))
+            self.assertFalse(any(touch(j) for j in range(k + 1, i)), "no es el primer retroceso")
+            self.assertGreater(d * (bars[i].c - s[i]), 0)
+            self.assertGreater(d * (t50[i] - t200[i]), 0)
+            self.assertGreater(d * (bars[i].c - t50[i]), 0)
+            self.assertGreaterEqual(adx[i], 20)
+            self.assertTrue(38 <= rsi[i] <= 65 if d == 1 else 35 <= rsi[i] <= 62)
+            dist = max(1.5 * atr[i], 0.003 * bars[i].c)
+            self.assertAlmostEqual(x.stop, bars[i].c - d * dist, places=6)
+            self.assertAlmostEqual(x.target, bars[i].c + d * 2 * dist, places=6)
+
+    def _run(self, bars, cfg=None, **kw):
+        from pullback import PullbackBacktester, PullbackConfig
+        return PullbackBacktester(bars, PullbackConfig(**kw), cfg or BacktestConfig()).run()
+
+    def test_entry_next_open_and_antifomo(self):
+        bars = synthetic_bars(days=120, seed=21)
+        sig, _ = self._signals(bars)
+        res = self._run(bars, BacktestConfig(slippage=0.0))
+        self.assertGreater(len(res["trades"]), 10)
+        for t in res["trades"]:
+            s = sig[t.entry_index - 1]
+            self.assertEqual(t.entry_price, round(bars[t.entry_index].o, 4))
+            self.assertLessEqual(abs(bars[t.entry_index].o - s.ref) / s.atr, 0.35 + 1e-9)
+            self.assertGreaterEqual(t.plan_reward_risk, 1.8 - 1e-3)
+            self.assertIn(t.exit_reason, ("stop", "stop_gap", "target", "target_gap", "end_of_data"))
+        total = (len(res["trades"]) + sum(v for k, v in res["skipped"].items() if k != "signal_while_busy")
+                 + res["skipped"].get("signal_while_busy", 0))
+        self.assertEqual(total, len(sig))                   # cada señal acaba en algo
+
+    def test_prefix_invariance_and_accounting(self):
+        for minutes, days in ((15, 150), (60, 500)):
+            bars = synthetic_bars(days=days, seed=31, interval_minutes=minutes)
+            res = self._run(bars, interval_minutes=minutes)
+            full = res["trades"]
+            self.assertGreater(len(full), 10)
+            net = sum(t.net_pnl for t in full)
+            self.assertAlmostEqual(res["final_equity"], 100 + net, places=4)
+            per_bar = max(1, minutes // 60)
+            held = sum(t.exit_index - t.entry_index for t in full)
+            if minutes >= 60:
+                self.assertEqual(res["funding_hours"], per_bar * held)
+            for frac in (0.5, 0.7, 0.9):
+                cut = int(len(bars) * frac)
+                part = self._run(bars[:cut], interval_minutes=minutes)["trades"]
+                key = lambda t: (t.entry_index, t.exit_index, t.direction, t.entry_price,
+                                 t.exit_price, round(t.net_pnl, 6))
+                a = [key(t) for t in full if t.exit_index < cut - 1]
+                b = [key(t) for t in part if t.exit_reason != "end_of_data"]
+                self.assertEqual(a, b, f"look-ahead en retroceso {minutes}m al cortar en {frac}")
+
+    def test_session_filter_only_eu_ny(self):
+        from pullback import madrid_session
+        bars = synthetic_bars(days=150, seed=31)
+        res = self._run(bars, session_filter=True)
+        self.assertGreater(len(res["trades"]), 3)
+        self.assertTrue(all(t.level_kind in ("eu", "ny") for t in res["trades"]))
+
+    def test_random_walk_no_edge_before_costs(self):
+        # Sin mechas (máximo/mínimo = apertura/cierre): las mechas del generador sintético no
+        # mueven el cierre y castigan los stops, más cercanos que el objetivo (≈ −0,11 R con
+        # 40 semillas); sin ellas el precio es una martingala y la esperanza debe ser ~0.
+        cfg = BacktestConfig(taker_fee=0, maker_fee=0, slippage=0, default_hourly_funding=0)
+        total, n = 0.0, 0
+        for seed in range(20):
+            raw = synthetic_bars(days=120, seed=500 + seed, drift_scale=0.0, with_taker=False)
+            bars = [Bar(b.t, b.o, max(b.o, b.c), min(b.o, b.c), b.c, b.v) for b in raw]
+            for t in self._run(bars, cfg)["trades"]:
+                total += t.r_multiple
+                n += 1
+        self.assertGreater(n, 500)
+        self.assertLess(abs(total / n), 0.15, f"esperanza {total / n:.3f} R en paseo aleatorio")
+
+
 class Cartera(unittest.TestCase):
     def test_stats(self):
         from types import SimpleNamespace as T

@@ -139,3 +139,83 @@ def relative_volatility(bars: list[Bar], atr: list[float | None],
             med = ordered[mid] if window % 2 else (ordered[mid - 1] + ordered[mid]) / 2
             out[i] = x / med if med > 0 else None
     return out
+
+
+def rsi_wilder(values: list[float], period: int) -> list[float | None]:
+    """RSI de Wilder: medias iniciales simples de `period` cambios y luego suavizado."""
+    out: list[float | None] = [None] * len(values)
+    if len(values) <= period:
+        return out
+    gains = losses = 0.0
+    for k in range(1, period + 1):
+        diff = values[k] - values[k - 1]
+        gains += max(diff, 0.0)
+        losses += max(-diff, 0.0)
+    avg_g, avg_l = gains / period, losses / period
+
+    def value() -> float:
+        return 100.0 if avg_l == 0 else 100 - 100 / (1 + avg_g / avg_l)
+
+    out[period] = value()
+    for k in range(period + 1, len(values)):
+        diff = values[k] - values[k - 1]
+        avg_g = (avg_g * (period - 1) + max(diff, 0.0)) / period
+        avg_l = (avg_l * (period - 1) + max(-diff, 0.0)) / period
+        out[k] = value()
+    return out
+
+
+def adx_wilder(bars: list[Bar], period: int) -> list[float | None]:
+    """ADX de Wilder: TR y DM suavizados (suma de Wilder), DX y ADX como media de Wilder.
+    El primer valor sale en la vela 2·period − 1 (necesita period DX)."""
+    out: list[float | None] = [None] * len(bars)
+    tr_s = p_s = m_s = 0.0
+    dx: list[float] = []
+    adx = None
+    for i in range(1, len(bars)):
+        b, prev = bars[i], bars[i - 1]
+        up, down = b.h - prev.h, prev.l - b.l
+        pdm = up if up > down and up > 0 else 0.0
+        mdm = down if down > up and down > 0 else 0.0
+        tr = max(b.h - b.l, abs(b.h - prev.c), abs(b.l - prev.c))
+        if i <= period:
+            tr_s, p_s, m_s = tr_s + tr, p_s + pdm, m_s + mdm
+            if i < period:
+                continue
+        else:
+            tr_s = tr_s - tr_s / period + tr
+            p_s = p_s - p_s / period + pdm
+            m_s = m_s - m_s / period + mdm
+        pdi = 100 * p_s / tr_s if tr_s > 0 else 0.0
+        mdi = 100 * m_s / tr_s if tr_s > 0 else 0.0
+        d = 100 * abs(pdi - mdi) / (pdi + mdi) if pdi + mdi > 0 else 0.0
+        if adx is None:
+            dx.append(d)
+            if len(dx) == period:
+                adx = sum(dx) / period
+                out[i] = adx
+        else:
+            adx = (adx * (period - 1) + d) / period
+            out[i] = adx
+    return out
+
+
+def higher_tf_ema(bars: list[Bar], tf_minutes: int, period: int,
+                  interval_minutes: int) -> list[float | None]:
+    """EMA (semilla SMA) de los cierres de un marco superior, solo con bloques ya cerrados.
+    Mismo criterio que higher_tf_trend: el bloque cierra con su última vela del marco inferior."""
+    tf_ms, step = tf_minutes * 60_000, interval_minutes * 60_000
+    alpha = 2 / (period + 1)
+    seed: list[float] = []
+    current: float | None = None
+    out: list[float | None] = [None] * len(bars)
+    for i, b in enumerate(bars):
+        if (b.t + step) % tf_ms == 0:
+            if current is None:
+                seed.append(b.c)
+                if len(seed) == period:
+                    current = sum(seed) / period
+            else:
+                current = alpha * b.c + (1 - alpha) * current
+        out[i] = current
+    return out
