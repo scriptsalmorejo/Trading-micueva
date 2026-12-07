@@ -306,3 +306,39 @@ reglas sin cambiar ningún número; solo se añade lo que el panel no define (`p
   (0,12 % de comisiones sobre nocional con apalancamiento fijo) el coste en R sería mayor.
 - OOS: **no evaluado** (ninguna prueba cumple el criterio). Decisión: **descartado**. El panel
   no tiene ventaja en BTC 15m/1h con estas reglas; no se ajustan parámetros para rescatarlo.
+
+## 010 — Panel "SolPulse" (009) en SOL y ETH, sin reajustar (registrada ANTES de ejecutar) — 2026-12-07
+
+- Reglas, costes, tamaño y criterio idénticos a 009; ningún parámetro cambia.
+- Datos: Binance SOLUSDT y ETHUSDT perpetuo; 15m desde 2022-01, 1h desde 2020-01 (SOL desde
+  su primer mes con datos); funding de Hyperliquid (`--coin SOL/ETH`) completado con Binance.
+- Pruebas, solo estas: 010a/b/c SOL (15m, 1h, 15m `--filtro-sesion`); 010d/e/f ETH (igual).
+- Criterio para mirar el OOS: el mismo de 009, por activo.
+
+### Resultados 010 in-sample (anotados ANTES de mirar ningún OOS)
+
+15m: 2022-01-01 → 2025-06-14/16 (B&H ETH −32 %, SOL −8 %). 1h: ETH 2020-01-01 → 2024-11-07
+(B&H +2.086 %); SOL 2020-09-14 → 2025-01-25 (B&H +7.765 %).
+
+| Prueba | Ops IS | E neto | E bruto | PF | DD | Acierto | Meses + | Mitades | Largos / cortos |
+|---|---|---|---|---|---|---|---|---|---|
+| 010a SOL 15m | 586 | −0,088 R | −0,011 R | 0,84 | −51,2 % | 34,1 % | 14/41 | −0,17 / −0,01 | −0,15 / −0,04 |
+| 010b SOL 1h | 211 | **+0,154 R** | +0,196 R | 1,24 | −12,4 % | 40,8 % | 28/52 | +0,15 / +0,16 | +0,17 / +0,14 |
+| 010c SOL 15m + sesión | 143 | −0,153 R | −0,081 R | 0,76 | −24,0 % | 31,5 % | 14/41 | −0,18 / −0,13 | −0,13 / −0,17 |
+| 010d ETH 15m | 628 | −0,172 R | −0,058 R | 0,74 | −70,4 % | 32,6 % | 11/41 | −0,20 / −0,14 | −0,28 / −0,08 |
+| 010e ETH 1h | 230 | −0,180 R | −0,117 R | 0,72 | −41,4 % | 30,0 % | 21/58 | −0,28 / −0,09 | −0,24 / −0,10 |
+| 010f ETH 15m + sesión | 142 | −0,250 R | −0,146 R | 0,65 | −34,2 % | 29,6 % | 17/40 | −0,23 / −0,27 | −0,37 / −0,14 |
+
+- Solo 010b cumple el criterio (E > 0,1, ≥ 100 ops, PF > 1,2, mitades +, largos y cortos +).
+- Aviso antes de mirar: es 1 de 9 pruebas del panel (009 + 010); el resto pierde, incluidas
+  BTC 1h y ETH 1h. Un aprobado entre 9 es compatible con el azar. Funding 1h SOL: 23.863 h de
+  Binance (2020-2023). Se mira el OOS de 010b una sola vez y sin cambios.
+
+### Resultados 010b OUT-OF-SAMPLE (SOL 1h, 2025-01-25 → 2026-12-06, B&H −75,7 %), mirado una vez
+
+- 90 ops, **E −0,001 R** (antes de costes +0,05 R), PF 0,98, DD −13,3 %, acierto 35,6 %.
+  Mitades +0,07 / −0,07 R; 11 de 23 meses positivos. Largos +0,11 R (25), cortos −0,05 R (65).
+- Lectura: el +0,15 R del IS no se mantiene; el OOS da ~0 R, compatible con que el aprobado IS
+  fuera azar (1 de 9). Además no llega a 100 ops OOS.
+- Decisión: **descartado también en SOL y ETH**. El panel queda archivado en BTC, ETH y SOL
+  (15m, 1h y 15m con sesión). Sin más variantes.

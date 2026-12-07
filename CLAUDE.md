@@ -23,6 +23,7 @@ No pasar de fase sin mi confirmación explícita.
 - **Archivado también el panel "SolPulse"** (prueba 009, `pullback.py`, `--estrategia retroceso`):
   primer retroceso a EMA9 a favor de EMA50/200 de 4 h, ADX y RSI. IS 15m −0,12 R (615 ops),
   1h −0,22 R, 15m con filtro de sesión −0,19 R; ~0 R o menos antes de costes. OOS no mirado.
+  En SOL y ETH (prueba 010) pierde en 5 de 6; SOL 1h +0,15 R en IS pero ~0 R en OOS (90 ops).
 - **En estudio**: tendencia Turtle System 1 diario (`trend.py`, pruebas 005-006). Positivo en IS y
   OOS en BTC y ETH, y en 7 de 8 activos nuevos (531 ops, +0,54 R, PF 1,91); la ganancia viene de
   los largos y de pocas operaciones grandes. Con 100 USDC solo BTC es operable (orden mínima).
