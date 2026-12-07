@@ -247,3 +247,16 @@ Igual que 007 con `--riesgo 2`. El riesgo es decisión de gestión, no un parám
 - Monte Carlo (2 %): 1 año mediana +4,1 %, prob. de perder 36 %, DD 5 % peor −12,5 %;
   3 años mediana +25,2 %, prob. de perder 20 %, DD 5 % peor −21,2 %, 1 % peor −26,4 %.
   Sin las 3 mejores: 3 años mediana −1,6 %, prob. de perder 55 %, DD 5 % peor −24,3 %.
+
+## FASE 2 — Testnet iniciada (2026-12-07, confirmada por Rubén)
+
+- Estrategia: Turtle S1 diario en BTC (005-008), 2 % de riesgo, capital virtual 100 USDC.
+- `bot.py` solo testnet; señales con velas diarias de mainnet (solo lectura) y la misma función
+  que el backtest (`turtle_decision`); órdenes y stops en testnet.
+- Diferencias conocidas con el backtest: el backtest usó velas de Binance (el bot, de
+  Hyperliquid mainnet); la ejecución es al lanzar el bot (~00:05 UTC) y no exactamente en la
+  apertura; precio y libro de testnet distintos de mainnet (deslizamiento no representativo).
+- El bot empieza sin posición: no hereda el corto abierto del backtest (desde 2026-10-30).
+- Criterio para pasar a real (CLAUDE.md): ≥ 4 semanas, ejecuciones como el backtest, sin fallos
+  de órdenes, reconexión ni estado sin resolver. Con ~10 ops/año, la testnet valida la
+  mecánica, no la ventaja.
