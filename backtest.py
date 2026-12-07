@@ -396,13 +396,20 @@ def get_data(args) -> tuple[list[Bar], dict[int, float]]:
         return bars, funding
     fpath = os.path.join(args.cache, f"hl_funding_{args.coin}.csv")
     cached = load_funding(fpath) if os.path.exists(fpath) else {}
+    # Marca con el inicio ya pedido: Hyperliquid no tiene funding anterior a su lanzamiento,
+    # así que min(cached) puede ser posterior a bars[0] aunque ya se pidió todo.
+    mark = fpath + ".desde"
+    asked_from = int(open(mark).read()) if os.path.exists(mark) and cached else None
     start = bars[0].t
-    if cached and min(cached) <= bars[0].t:
+    if cached and (min(cached) <= bars[0].t or (asked_from is not None and asked_from <= bars[0].t)):
         start = max(bars[0].t, max(cached) + 1)
     try:
         print(f"Descargando funding horario de {args.coin} en Hyperliquid...")
         cached.update(download_hl_funding(args.coin, start, bars[-1].t + HOUR_MS))
         save_funding(cached, fpath)
+        if start == bars[0].t or asked_from is None:
+            with open(mark, "w") as f:
+                f.write(str(min(start, asked_from) if asked_from is not None else start))
     except RuntimeError as error:
         print(f"  No se pudo descargar ({error}); se usará la tasa fija donde falte.")
     funding = cached
