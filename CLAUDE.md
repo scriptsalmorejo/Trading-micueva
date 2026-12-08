@@ -52,6 +52,9 @@ No pasar de fase sin mi confirmación explícita.
   `riesgo.py`: perfil de riesgo de una carpeta de resultados. `cartera.py`: validación multiactivo.
 - `test_backtest.py`: tests de indicadores, ejecución, tamaño, parsers y **no look-ahead**.
 - `experimentos.md`: registro de todas las pruebas (en git).
+- `derivados/`: proyecto aparte (simulador de knock-outs, factor y warrants para Trade Republic,
+  Streamlit + SQLite + yfinance). Tiene su propio `requirements.txt` y README; tests con
+  `cd derivados && python -m pytest -q`. Las reglas de dependencias del backtest no se aplican a él.
 - Salidas en `resultados/`; caché de datos en `datos/` (ambas en `.gitignore`).
 
 ## Comandos
