@@ -5,3 +5,9 @@ __pycache__/
 agent.json
 estado/
 *.zip
+
+# derivados
+derivados/*.db
+derivados/.cache/
+.pytest_cache/
+__pycache__/
